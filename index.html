@@ -35,14 +35,29 @@
     .tool-btn.active {
       background: rgba(253, 230, 138, 0.24); border-color: #fde68a; color: #fde68a; font-weight: 600;
     }
-    .name-row {
+    .name-row, .room-row {
       display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #fde68a;
     }
-    #btn-edit-name {
+    .room-row { color: #cbd5e1; }
+    #btn-edit-name, #btn-invite {
       padding: 2px 8px; font-size: 11px; border-radius: 999px;
       background: rgba(253, 230, 138, 0.14); border: 1px solid rgba(253, 230, 138, 0.35);
-      color: #fde68a; cursor: pointer;
+      color: #fde68a; cursor: pointer; white-space: nowrap;
     }
+    .mode-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11.5px;
+      margin-bottom: 10px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #bae6fd;
+    }
+    .mode-badge.firebase {
+      background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0;
+    }
+    .peer-list {
+      text-align: left; background: rgba(30, 41, 59, 0.55); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px; font-size: 13px; max-height: 130px; overflow-y: auto;
+    }
+    .peer-item { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; color: #e2e8f0; }
+    .peer-tag { font-size: 11px; color: #fde68a; opacity: 0.9; }
     #actions {
       position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 10;
       display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
@@ -123,7 +138,8 @@
       .hint-desktop { display: none; }
       .hint-mobile { display: block; }
       #top-tools {
-        top: 10px; right: 10px; padding: 5px 6px; gap: 4px; max-width: 185px;
+        top: 10px; right: 10px; padding: 5px 6px; gap: 4px; max-width: 162px;
+        border-radius: 18px;
       }
       .tool-btn { padding: 5px 8px; font-size: 11px; }
       #joystick-zone { display: flex; }
@@ -155,6 +171,10 @@
       <span id="hud-nickname">† meekaa</span>
       <button type="button" id="btn-edit-name">이름 변경</button>
     </div>
+    <div class="room-row">
+      <span id="online-status">🟢 함께 <b id="online-count">1</b>명</span>
+      <button type="button" id="btn-invite">초대</button>
+    </div>
   </div>
 
   <div id="top-tools">
@@ -174,6 +194,7 @@
     <button type="button" id="btn-candle" class="act-btn">🕯️ 촛불</button>
     <button type="button" id="btn-pray" class="act-btn">🙏 기도</button>
     <button type="button" id="btn-holywater" class="act-btn">✝️ 성호경</button>
+    <button type="button" id="btn-greet" class="act-btn">💬 인사</button>
     <button type="button" id="btn-peace" class="act-btn">🕊️ 평화의 기도</button>
     <button type="button" id="btn-confess" class="act-btn">🚪 고해성사</button>
   </div>
@@ -232,18 +253,37 @@
     </div>
   </div>
 
+  <!-- 함께 머물기 / 방 초대 모달 -->
+  <div id="room-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>🕊️ 함께 머물기 · 성당 초대</h2>
+      <div id="mp-mode-badge" class="mode-badge">🧪 로컬 2탭 체험 모드</div>
+      <div id="peer-list" class="peer-list"></div>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:8px;line-height:1.45;">
+        같은 방 코드 링크를 공유하면 함께 성당에 들어올 수 있어요.
+      </p>
+      <input id="room-input" class="modal-input" type="text" maxlength="24" placeholder="방 코드 (예: st-michaela)" />
+      <div class="modal-btns" style="flex-wrap:wrap;">
+        <button type="button" id="btn-copy-invite" class="act-btn active">🔗 초대 링크 복사</button>
+        <button type="button" id="btn-room-join" class="act-btn">방 이동</button>
+        <button type="button" id="btn-room-close" class="act-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
     import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { preloadCharacterAssets, ChapelAvatar } from './js/avatar.js';
+    import { ChapelMultiplayer, getRoomIdFromUrl, sanitizeRoomId } from './js/multiplayer.js';
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1f1914);
     scene.fog = new THREE.FogExp2(0x231b14, 0.015);
 
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 120);
-    camera.position.set(0, 4.2, 13.5);
+    camera.position.set(0, 2.35, 13.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -256,76 +296,12 @@
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.target.set(0, 1.2, 10);
+    controls.target.set(0, 1.05, 10);
     controls.maxPolarAngle = Math.PI - 0.12;
     controls.minDistance = 2.5;
     controls.maxDistance = 18.0;
 
-    // --- Procedural Textures ---
-    function createMarbleTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#1b2232';
-      ctx.fillRect(0, 0, 512, 512);
-      const tile = 128;
-      for (let y = 0; y < 512; y += tile) {
-        for (let x = 0; x < 512; x += tile) {
-          const isDark = ((x / tile) + (y / tile)) % 2 === 0;
-          ctx.fillStyle = isDark ? '#182030' : '#2a3347';
-          ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
-          ctx.strokeStyle = 'rgba(203, 213, 225, 0.12)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(x + 10, y + 20);
-          ctx.bezierCurveTo(x + 50, y + 40, x + 70, y + 80, x + 115, y + 110);
-          ctx.stroke();
-        }
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(5, 9);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function createRoseWindowTexture() {
-      const c = document.createElement('canvas');
-      c.width = 512; c.height = 512;
-      const ctx = c.getContext('2d');
-      const cx = 256, cy = 256;
-      ctx.fillStyle = '#090d16';
-      ctx.fillRect(0, 0, 512, 512);
-      const colors = ['#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#38bdf8', '#fb7185'];
-      for (let ring = 3; ring >= 1; ring--) {
-        const r = ring * 74;
-        const petals = 12;
-        for (let i = 0; i < petals; i++) {
-          const a0 = (i / petals) * Math.PI * 2;
-          const a1 = ((i + 1) / petals) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(cx, cy);
-          ctx.arc(cx, cy, r, a0, a1);
-          ctx.closePath();
-          ctx.fillStyle = colors[(i + ring) % colors.length];
-          ctx.fill();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 5;
-          ctx.stroke();
-        }
-      }
-      ctx.beginPath();
-      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-      ctx.fillStyle = '#fef08a';
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
+    // --- Procedural Window Texture ---
     function createSideWindowTexture() {
       const c = document.createElement('canvas');
       c.width = 128; c.height = 256;
@@ -623,6 +599,7 @@
     scene.add(altarCloth);
 
     // Altar 6 Candlesticks (3 left, 3 right)
+    const altarFlames = [];
     [-1.4, -1.1, -0.8, 0.8, 1.1, 1.4].forEach((cx) => {
       const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.28, 10), goldMat);
       holder.position.set(cx, altarY + 1.24, -13.35);
@@ -631,6 +608,7 @@
       const cFlame = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
       cFlame.position.set(cx, altarY + 1.66, -13.35);
       scene.add(holder, cWax, cFlame);
+      altarFlames.push(cFlame);
     });
 
     // Golden Chalice & Missal on Altar
@@ -838,26 +816,86 @@
       });
     }
 
-    // --- Votive Candle Stand (봉헌대) ---
+    // --- Ground Elevation Helper (marble floor, red carpet, sanctuary steps) ---
+    function getGroundHeight(x, z) {
+      if (Math.abs(x) <= 5.8) {
+        if (z <= -11.19) return 0.6;
+        if (z <= -10.745) return 0.4;
+        if (z <= -10.3) return 0.2;
+      }
+      if (Math.abs(x) <= 1.21 && z >= -10 && z <= 14) {
+        return 0.02;
+      }
+      return 0;
+    }
+
+    // --- Votive Candle Stand (봉헌대 — front right open chapel area in front of communion rail) ---
+    const CANDLE_STAND_POS = { x: 3.2, z: -9.1 };
+    const candleStandGroup = new THREE.Group();
+    scene.add(candleStandGroup);
+
     const standTop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.9), pillarMat);
-    standTop.position.set(3.2, 0.8, -10.8);
+    standTop.position.set(CANDLE_STAND_POS.x, 0.8, CANDLE_STAND_POS.z);
+    standTop.castShadow = true;
+    standTop.receiveShadow = true;
     const standTray = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.04, 0.78), goldMat);
-    standTray.position.set(3.2, 0.87, -10.8);
-    scene.add(standTop, standTray);
+    standTray.position.set(CANDLE_STAND_POS.x, 0.87, CANDLE_STAND_POS.z);
+    candleStandGroup.add(standTop, standTray);
     [[-0.8, -0.35], [0.8, -0.35], [-0.8, 0.35], [0.8, 0.35]].forEach(([lx, lz]) => {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.8, 8), pillarMat);
-      leg.position.set(3.2 + lx, 0.4, -10.8 + lz);
-      scene.add(leg);
+      leg.position.set(CANDLE_STAND_POS.x + lx, 0.4, CANDLE_STAND_POS.z + lz);
+      leg.castShadow = true;
+      candleStandGroup.add(leg);
     });
 
+    const votiveLight = new THREE.PointLight(0xffb74d, 1.8, 7.5, 1.4);
+    votiveLight.position.set(CANDLE_STAND_POS.x, 1.55, CANDLE_STAND_POS.z);
+    scene.add(votiveLight);
+
+    // Golden candle ignition spark particles
+    const candleSparks = [];
+    const sparkGeo = new THREE.SphereGeometry(0.026, 6, 6);
+    function spawnCandleSparks(cx, cy, cz) {
+      for (let i = 0; i < 18; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfef08a : 0xfb923c,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(sparkGeo, mat);
+        mesh.position.set(cx, cy, cz);
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 0.25 + Math.random() * 0.55;
+        scene.add(mesh);
+        candleSparks.push({
+          mesh,
+          vx: Math.cos(angle) * spd,
+          vy: 0.7 + Math.random() * 0.95,
+          vz: Math.sin(angle) * spd,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.55,
+        });
+      }
+    }
+
     const flames = [];
+    function getCandleSlotCoords(idx) {
+      const clamped = Math.min(idx, 17);
+      const col = clamped % 6;
+      const row = Math.floor(clamped / 6);
+      return {
+        cx: CANDLE_STAND_POS.x - 0.65 + col * 0.26,
+        cy: 1.21,
+        cz: CANDLE_STAND_POS.z - 0.22 + row * 0.22,
+      };
+    }
+
     function addCandle() {
       const idx = flames.length;
-      if (idx >= 18) return;
-      const col = idx % 6;
-      const row = Math.floor(idx / 6);
-      const cx = 2.55 + col * 0.26;
-      const cz = -11.02 + row * 0.22;
+      if (idx >= 18) return null;
+      const { cx, cy, cz } = getCandleSlotCoords(idx);
 
       const wax = new THREE.Mesh(
         new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8),
@@ -869,280 +907,235 @@
         new THREE.SphereGeometry(0.045, 8, 8),
         new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
       );
-      flame.position.set(cx, 1.21, cz);
-      scene.add(wax, flame);
+      flame.position.set(cx, cy, cz);
+      candleStandGroup.add(wax, flame);
       flames.push(flame);
 
       document.getElementById('candle-count').textContent = flames.length;
+      return { cx, cy, cz };
     }
     addCandle();
 
-    const avatar = new THREE.Group();
-    avatar.position.set(0, 0, 10);
-    avatar.castShadow = true;
-    scene.add(avatar);
-
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.55 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-    let activeHead = null;
-    let activeParts = { leftArm: null, rightArm: null, leftLeg: null, rightLeg: null };
-    let currentGender = 'female';
-    let hasVeil = true;
-    let playerName = 'meekaa';
-    let nameSprite = null;
-    let signCrossTimer = 0;
-
-    function createLaceVeilTexture() {
-      const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-      ctx.lineWidth = 1.5;
-      for (let y = 8; y < 128; y += 16) {
-        for (let x = 8; x < 128; x += 16) {
-          ctx.beginPath();
-          ctx.arc(x, y, 5, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+    // --- User Preferences (localStorage) ---
+    const PREFS_KEY = 'mika-chapel-prefs-v1';
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
       }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(2, 2);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
     }
-
-    const veilMat = new THREE.MeshStandardMaterial({
-      map: createLaceVeilTexture(),
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.82,
-      roughness: 0.85,
-      side: THREE.DoubleSide
-    });
-
-    function createNameTexture(text) {
-      const c = document.createElement('canvas');
-      c.width = 320; c.height = 72;
-      const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, 320, 72);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.beginPath();
-      ctx.roundRect(16, 12, 288, 48, 24);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 24px Pretendard, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`† ${text}`, 160, 37);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function updateNameTag() {
-      if (!nameSprite) {
-        nameSprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: createNameTexture(playerName), transparent: true, depthWrite: false })
+    function savePrefs() {
+      try {
+        localStorage.setItem(
+          PREFS_KEY,
+          JSON.stringify({
+            gender: currentGender,
+            hasVeil,
+            playerName,
+            bgmMuted: bgmUserMuted,
+          })
         );
-        nameSprite.scale.set(1.35, 0.3, 1);
-        nameSprite.position.set(0, 1.72, 0);
-        avatar.add(nameSprite);
-      } else {
-        nameSprite.material.map.dispose();
-        nameSprite.material.map = createNameTexture(playerName);
-        nameSprite.material.needsUpdate = true;
-      }
-      document.getElementById('hud-nickname').textContent = `† ${playerName}`;
+      } catch {}
     }
 
-    // Golden prayer halo ring on floor
-    const prayerRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.42, 0.52, 32),
-      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
-    );
-    prayerRing.rotation.x = -Math.PI / 2;
-    prayerRing.position.y = 0.03;
-    prayerRing.visible = false;
-
-    function applyPose() {
-      avatar.position.y = isPraying ? -0.26 : 0;
-      prayerRing.visible = isPraying;
-      prayerRing.position.y = isPraying ? 0.29 : 0.03;
-      if (activeHead) activeHead.rotation.x = isPraying ? 0.38 : 0;
-      if (activeParts.leftArm && activeParts.rightArm) {
-        activeParts.leftArm.rotation.x = isPraying ? -0.85 : 0;
-        activeParts.rightArm.rotation.x = isPraying ? -0.85 : 0;
-        activeParts.leftArm.rotation.z = isPraying ? 0.25 : 0;
-        activeParts.rightArm.rotation.z = isPraying ? -0.25 : 0;
-      }
-      if (activeParts.leftLeg && activeParts.rightLeg) {
-        activeParts.leftLeg.rotation.x = isPraying ? 0.35 : 0;
-        activeParts.rightLeg.rotation.x = isPraying ? 0.35 : 0;
-      }
-    }
-
-    function buildCharacter(gender) {
-      while (avatar.children.length > 0) avatar.remove(avatar.children[0]);
-
-      const isFemale = gender === 'female';
-      const shirtMat = new THREE.MeshStandardMaterial({
-        color: isFemale ? 0xfbcfe8 : 0x334155,
-        roughness: 0.55
-      });
-      const legMat = new THREE.MeshStandardMaterial({
-        color: isFemale ? 0xfef3c7 : 0x1e293b,
-        roughness: 0.65
-      });
-
-      // --- Head (Roblox/Lego rounded block head) ---
-      const headGroup = new THREE.Group();
-      headGroup.position.y = 1.24;
-      const headMesh = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.38, 0.38, 4, 0.09), skinMat);
-      headMesh.castShadow = true;
-      headGroup.add(headMesh);
-
-      // Cute eyes (+Z is forward)
-      [-0.085, 0.085].forEach((ex) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), eyeMat);
-        eye.position.set(ex, 0.02, 0.185);
-        eye.scale.set(1, 1.25, 0.5);
-        headGroup.add(eye);
-      });
-      // Subtle blush
-      [-0.125, 0.125].forEach((bx) => {
-        const blush = new THREE.Mesh(
-          new THREE.CircleGeometry(0.032, 12),
-          new THREE.MeshBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.65 })
-        );
-        blush.position.set(bx, -0.04, 0.191);
-        headGroup.add(blush);
-      });
-
-      if (isFemale) {
-        const hairMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.65 });
-        const hairTop = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.14, 0.42, 3, 0.04), hairMat);
-        hairTop.position.set(0, 0.15, -0.01);
-        const hairBack = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.44, 0.14, 3, 0.04), hairMat);
-        hairBack.position.set(0, -0.04, -0.15);
-        [-0.2, 0.2].forEach((sx) => {
-          const side = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.34, 0.22, 2, 0.02), hairMat);
-          side.position.set(sx, -0.02, -0.02);
-          headGroup.add(side);
-        });
-        const band = new THREE.Mesh(
-          new RoundedBoxGeometry(0.46, 0.055, 0.1, 2, 0.02),
-          new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 })
-        );
-        band.position.set(0, 0.2, 0.04);
-        headGroup.add(hairTop, hairBack, band);
-
-        // Lace Chapel Veil (미사보)
-        if (hasVeil) {
-          const veilTop = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.08, 0.43, 3, 0.03), veilMat);
-          veilTop.position.set(0, 0.21, -0.02);
-          const veilBack = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.56, 0.06, 2, 0.02), veilMat);
-          veilBack.position.set(0, -0.06, -0.22);
-          [-0.23, 0.23].forEach((vx) => {
-            const veilSide = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.46, 0.28, 2, 0.02), veilMat);
-            veilSide.position.set(vx, -0.02, -0.05);
-            headGroup.add(veilSide);
-          });
-          headGroup.add(veilTop, veilBack);
-        }
-      } else {
-        const hairMat = new THREE.MeshStandardMaterial({ color: 0x271c15, roughness: 0.7 });
-        const hairTop = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.14, 0.41, 3, 0.04), hairMat);
-        hairTop.position.set(0, 0.15, -0.01);
-        const hairBack = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.24, 0.12, 3, 0.03), hairMat);
-        hairBack.position.set(0, 0.05, -0.16);
-        headGroup.add(hairTop, hairBack);
-      }
-
-      // --- Torso ---
-      const torso = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.5, 0.26, 3, 0.04), shirtMat);
-      torso.position.y = 0.78;
-      torso.castShadow = true;
-      avatar.add(torso);
-
-      if (isFemale) {
-        const skirt = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.24, 0.32, 3, 0.04), legMat);
-        skirt.position.y = 0.46;
-        skirt.castShadow = true;
-        avatar.add(skirt);
-      } else {
-        const collar = new THREE.Mesh(
-          new RoundedBoxGeometry(0.22, 0.1, 0.27, 2, 0.02),
-          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
-        );
-        collar.position.set(0, 0.99, 0.01);
-        avatar.add(collar);
-      }
-
-      // --- Articulated Arms ---
-      function makeArm(x) {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, 0.98, 0);
-        const sleeve = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.38, 0.16, 3, 0.03), shirtMat);
-        sleeve.position.y = -0.17;
-        sleeve.castShadow = true;
-        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), skinMat);
-        hand.position.y = -0.39;
-        pivot.add(sleeve, hand);
-        avatar.add(pivot);
-        return pivot;
-      }
-
-      // --- Articulated Legs ---
-      function makeLeg(x) {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, 0.52, 0);
-        const leg = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.42, 0.21, 3, 0.03), legMat);
-        leg.position.y = -0.21;
-        leg.castShadow = true;
-        const shoe = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.1, 0.25, 2, 0.02), shoeMat);
-        shoe.position.set(0, -0.45, 0.02);
-        pivot.add(leg, shoe);
-        avatar.add(pivot);
-        return pivot;
-      }
-
-      activeParts.leftArm = makeArm(-0.32);
-      activeParts.rightArm = makeArm(0.32);
-      activeParts.leftLeg = makeLeg(-0.12);
-      activeParts.rightLeg = makeLeg(0.12);
-
-      avatar.add(headGroup, prayerRing);
-      if (nameSprite) avatar.add(nameSprite);
-      activeHead = headGroup;
-      applyPose();
-    }
-
-    const keys = {};
+    const savedPrefs = loadPrefs();
+    let currentGender = savedPrefs.gender === 'male' ? 'male' : 'female';
+    let hasVeil = savedPrefs.hasVeil !== undefined ? Boolean(savedPrefs.hasVeil) : true;
+    let playerName = typeof savedPrefs.playerName === 'string' && savedPrefs.playerName.trim()
+      ? savedPrefs.playerName.trim().slice(0, 16)
+      : 'meekaa';
+    let bgmUserMuted = Boolean(savedPrefs.bgmMuted);
     let isPraying = false;
-    buildCharacter(currentGender);
-    updateNameTag();
 
-    const btnVeil = document.getElementById('btn-veil');
-    function syncVeilBtn() {
+    // Placeholder root until GLB character models finish loading (slight x offset so simultaneous visitors stand side by side)
+    const spawnOffsetX = Number(((Math.random() - 0.5) * 0.85).toFixed(2));
+    const avatarAnchor = new THREE.Group();
+    avatarAnchor.position.set(spawnOffsetX, getGroundHeight(spawnOffsetX, 10), 10);
+    scene.add(avatarAnchor);
+
+    let playerAvatar = null;
+    let assetsReady = false;
+    const remoteAvatars = new Map(); // peerId -> { avatar, targetX, targetZ, moving }
+    const latestPeerStates = new Map(); // peerId -> raw state
+
+    function getAvatarPos() {
+      return playerAvatar ? playerAvatar.group.position : avatarAnchor.position;
+    }
+
+    function getLocalSyncPayload(moving = false) {
+      const p = getAvatarPos();
+      return {
+        name: playerName,
+        gender: currentGender,
+        hasVeil,
+        x: Number(p.x.toFixed(3)),
+        z: Number(p.z.toFixed(3)),
+        yaw: Number((playerAvatar ? playerAvatar.targetYaw : 0).toFixed(3)),
+        isPraying,
+        moving,
+      };
+    }
+
+    function syncHeaderUI() {
+      document.getElementById('hud-nickname').textContent = `† ${playerName}`;
+      document.getElementById('btn-female').classList.toggle('active', currentGender === 'female');
+      document.getElementById('btn-male').classList.toggle('active', currentGender === 'male');
       btnVeil.style.display = currentGender === 'female' ? 'inline-block' : 'none';
       btnVeil.classList.toggle('active', hasVeil);
+      renderRoomParticipants();
     }
-    syncVeilBtn();
+
+    function syncRemoteAvatarsFromMap() {
+      if (!assetsReady) return;
+      for (const [peerId, st] of latestPeerStates.entries()) {
+        let entry = remoteAvatars.get(peerId);
+        const rx = typeof st.x === 'number' ? st.x : 0;
+        const rz = typeof st.z === 'number' ? st.z : 10;
+        if (!entry) {
+          const av = new ChapelAvatar({
+            gender: st.gender === 'male' ? 'male' : 'female',
+            hasVeil: st.hasVeil !== undefined ? Boolean(st.hasVeil) : true,
+            name: (st.name || '방문자').slice(0, 16),
+            isRemote: true,
+          });
+          av.group.position.set(rx, getGroundHeight(rx, rz), rz);
+          av.setFacingYaw(typeof st.yaw === 'number' ? st.yaw : 0, true);
+          av.setPraying(Boolean(st.isPraying));
+          scene.add(av.group);
+          entry = { avatar: av, targetX: rx, targetZ: rz, moving: Boolean(st.moving) };
+          remoteAvatars.set(peerId, entry);
+        } else {
+          entry.avatar.setGender(st.gender === 'male' ? 'male' : 'female');
+          entry.avatar.setVeil(st.hasVeil !== undefined ? Boolean(st.hasVeil) : true);
+          entry.avatar.setName((st.name || '방문자').slice(0, 16));
+          entry.avatar.setPraying(Boolean(st.isPraying));
+          if (typeof st.yaw === 'number') entry.avatar.setFacingYaw(st.yaw);
+          entry.targetX = rx;
+          entry.targetZ = rz;
+          entry.moving = Boolean(st.moving);
+        }
+      }
+      for (const [peerId, entry] of Array.from(remoteAvatars.entries())) {
+        if (!latestPeerStates.has(peerId)) {
+          scene.remove(entry.avatar.group);
+          entry.avatar.dispose();
+          remoteAvatars.delete(peerId);
+        }
+      }
+    }
+
+    function renderRoomParticipants() {
+      const total = 1 + latestPeerStates.size;
+      const countEl = document.getElementById('online-count');
+      if (countEl) countEl.textContent = String(total);
+
+      const listEl = document.getElementById('peer-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      const addRow = (label, tag) => {
+        const row = document.createElement('div');
+        row.className = 'peer-item';
+        const left = document.createElement('span');
+        left.textContent = label;
+        const right = document.createElement('span');
+        right.className = 'peer-tag';
+        right.textContent = tag;
+        row.append(left, right);
+        listEl.appendChild(row);
+      };
+
+      addRow(`† ${playerName}`, isPraying ? '나 · 기도 중 🙏' : '나');
+      for (const st of latestPeerStates.values()) {
+        addRow(`† ${(st.name || '방문자').slice(0, 16)}`, st.isPraying ? '기도 중 🙏' : '함께 머무는 중');
+      }
+    }
+
+    // --- Real-Time Multiplayer Setup (Firebase Realtime DB or Local 2-Tab BroadcastChannel) ---
+    const currentRoomId = getRoomIdFromUrl();
+    const mp = new ChapelMultiplayer({
+      roomId: currentRoomId,
+      onPeersChanged: (peersMap) => {
+        const prevCount = latestPeerStates.size;
+        latestPeerStates.clear();
+        for (const [id, st] of peersMap.entries()) {
+          latestPeerStates.set(id, st);
+        }
+        syncRemoteAvatarsFromMap();
+        renderRoomParticipants();
+        if (latestPeerStates.size > prevCount) {
+          showToast(`🕊️ 성당에 함께 머무는 분이 입장했습니다. (${1 + latestPeerStates.size}명)`);
+        }
+      },
+      onPeerEvent: (peerId, ev, data) => {
+        const entry = remoteAvatars.get(peerId);
+        if (!entry) return;
+        if (ev.type === 'signCross') {
+          entry.avatar.triggerSignOfCross();
+        } else if (ev.type === 'candle') {
+          entry.avatar.triggerCandleAction();
+        } else if (ev.type === 'greet' && ev.text) {
+          entry.avatar.showSpeechBubble(ev.text);
+          showToast(`💬 ${data.name || '방문자'}: ${ev.text}`);
+        }
+      },
+      onCandlesChanged: ({ count, lastBy, bySelf }) => {
+        let lastLit = null;
+        while (flames.length < count) {
+          lastLit = addCandle();
+        }
+        if (lastLit && !bySelf) {
+          spawnCandleSparks(lastLit.cx, lastLit.cy, lastLit.cz);
+          if (lastBy) showToast(`🕯️ ${lastBy}님이 촛불을 밝혔습니다.`);
+        }
+      },
+      onStatusChanged: ({ mode }) => {
+        const badge = document.getElementById('mp-mode-badge');
+        if (!badge) return;
+        if (mode === 'firebase') {
+          badge.textContent = '🔥 Firebase 실시간 온라인 연결됨';
+          badge.classList.add('firebase');
+        } else {
+          badge.textContent = '🧪 로컬 2탭 체험 모드 (Firebase 설정 전)';
+          badge.classList.remove('firebase');
+        }
+      },
+    });
+
+    const keys = {};
+    const btnVeil = document.getElementById('btn-veil');
+    syncHeaderUI();
+
+    preloadCharacterAssets()
+      .then(() => {
+        assetsReady = true;
+        playerAvatar = new ChapelAvatar({
+          gender: currentGender,
+          hasVeil,
+          name: playerName,
+        });
+        playerAvatar.group.position.copy(avatarAnchor.position);
+        playerAvatar.setFacingYaw(0, true);
+        playerAvatar.setPraying(isPraying);
+        scene.remove(avatarAnchor);
+        scene.add(playerAvatar.group);
+        syncRemoteAvatarsFromMap();
+        mp.connect(getLocalSyncPayload(false));
+      })
+      .catch((err) => {
+        console.error('Failed to load character assets:', err);
+        showToast('캐릭터를 불러오는 중 오류가 발생했습니다.');
+      });
 
     function setGender(gender) {
       if (currentGender === gender) return;
       currentGender = gender;
-      buildCharacter(gender);
-      document.getElementById('btn-female').classList.toggle('active', gender === 'female');
-      document.getElementById('btn-male').classList.toggle('active', gender === 'male');
-      syncVeilBtn();
+      if (playerAvatar) playerAvatar.setGender(gender);
+      syncHeaderUI();
+      savePrefs();
+      mp.sendState(getLocalSyncPayload(false), true);
       showToast(gender === 'female' ? '여자 캐릭터로 변경했습니다.' : '남자 캐릭터로 변경했습니다.');
     }
 
@@ -1150,8 +1143,10 @@
     document.getElementById('btn-male').onclick = () => setGender('male');
     btnVeil.onclick = () => {
       hasVeil = !hasVeil;
-      buildCharacter(currentGender);
-      syncVeilBtn();
+      if (playerAvatar) playerAvatar.setVeil(hasVeil);
+      syncHeaderUI();
+      savePrefs();
+      mp.sendState(getLocalSyncPayload(false), true);
       showToast(hasVeil ? '미사보를 착용했습니다.' : '미사보를 벗었습니다.');
     };
 
@@ -1163,21 +1158,114 @@
       el._timer = setTimeout(() => (el.style.opacity = '0'), 2600);
     }
 
+    // --- Auto-walk Waypoint Controller (walk to votive candle stand & ignite) ---
+    let autoWalk = null; // { waypoints: [{x,z}], onArrive: fn }
+    let pendingCandleTimeout = null;
+
+    function cancelAutoWalk() {
+      autoWalk = null;
+      if (pendingCandleTimeout) {
+        clearTimeout(pendingCandleTimeout);
+        pendingCandleTimeout = null;
+      }
+    }
+
+    function performCandleIgnition() {
+      if (playerAvatar) {
+        playerAvatar.setFacingYaw(Math.PI); // face the candle stand (-Z)
+        playerAvatar.triggerCandleAction();
+      }
+      mp.sendState(getLocalSyncPayload(false), true);
+      mp.sendEvent('candle');
+      if (flames.length >= 18) {
+        showToast('🕯️ 봉헌대에 18개의 촛불이 모두 환하게 켜져 있습니다.');
+        return;
+      }
+      if (pendingCandleTimeout) clearTimeout(pendingCandleTimeout);
+      pendingCandleTimeout = setTimeout(() => {
+        pendingCandleTimeout = null;
+        const lit = addCandle();
+        if (lit) {
+          spawnCandleSparks(lit.cx, lit.cy, lit.cz);
+          mp.publishCandleCount(flames.length, playerName);
+          showToast('🕯️ 촛불을 밝혀 기도를 봉헌했습니다.');
+        }
+      }, 420);
+    }
+
     function togglePray() {
+      cancelAutoWalk();
       isPraying = !isPraying;
-      applyPose();
+      if (playerAvatar) playerAvatar.setPraying(isPraying);
       document.getElementById('btn-pray').classList.toggle('active', isPraying);
+      renderRoomParticipants();
+      mp.sendState(getLocalSyncPayload(false), true);
       showToast(isPraying ? '무릎을 꿇고 기도를 시작합니다.' : '자리에서 일어났습니다.');
     }
 
     function lightCandle() {
-      addCandle();
-      showToast('촛불을 밝혀 기도를 봉헌했습니다.');
+      if (isPraying) {
+        isPraying = false;
+        if (playerAvatar) playerAvatar.setPraying(false);
+        document.getElementById('btn-pray').classList.remove('active');
+      }
+      cancelAutoWalk();
+
+      const pos = getAvatarPos();
+      const slot = getCandleSlotCoords(flames.length);
+      const standSpotX = THREE.MathUtils.clamp(slot.cx, 2.55, 3.85);
+      const standSpotZ = CANDLE_STAND_POS.z + 1.02; // -8.08, right in front of the stand
+
+      const distToStand = Math.hypot(pos.x - standSpotX, pos.z - standSpotZ);
+      if (distToStand <= 0.45) {
+        performCandleIgnition();
+        return;
+      }
+
+      // Build clean pew-avoiding path: enter center aisle if in pew rows -> walk down carpet -> step over to candle stand
+      const waypoints = [];
+      if (pos.z > -7.7) {
+        if (Math.abs(pos.x) > 1.15) {
+          waypoints.push({ x: 0, z: pos.z });
+        }
+        waypoints.push({ x: 0, z: standSpotZ });
+      }
+      waypoints.push({ x: standSpotX, z: standSpotZ });
+
+      autoWalk = {
+        waypoints,
+        onArrive: performCandleIgnition,
+      };
+      if (distToStand > 1.0) {
+        showToast('🕯️ 촛불 봉헌대로 이동하고 있습니다...');
+      }
     }
 
+    // Allow directly clicking/tapping the 3D votive candle stand to walk over and light a candle
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let downClientX = 0;
+    let downClientY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downClientX = e.clientX;
+      downClientY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downClientX, e.clientY - downClientY) > 7) return;
+      if (document.querySelector('.modal-backdrop.open')) return;
+      pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObject(candleStandGroup, true);
+      if (hits.length > 0) {
+        lightCandle();
+      }
+    });
+
     function doSignOfCross() {
-      signCrossTimer = 2.0;
-      const nearFont = avatar.position.z >= 9.5;
+      if (playerAvatar) playerAvatar.triggerSignOfCross();
+      mp.sendEvent('signCross');
+      const nearFont = getAvatarPos().z >= 9.5;
       showToast(
         nearFont
           ? '✝️ 입구 성수를 찍어 성호경을 바칩니다. (성부와 성자와 성령의 이름으로 아멘)'
@@ -1185,12 +1273,29 @@
       );
     }
 
-    // Modals (Peace Prayer, Confessional, Nickname)
+    const GREETINGS = [
+      '평화를 빕니다 🕊️',
+      '함께 기도해요 🙏',
+      '주님의 평화가 함께하길 ✨',
+      '아멘 🙏',
+    ];
+    let greetIdx = 0;
+    function sendGreeting() {
+      const msg = GREETINGS[greetIdx % GREETINGS.length];
+      greetIdx += 1;
+      if (playerAvatar) playerAvatar.showSpeechBubble(msg);
+      mp.sendEvent('greet', msg);
+      showToast(`💬 ${msg}`);
+    }
+
+    // Modals (Peace Prayer, Confessional, Nickname, Room Invite)
     const peaceModal = document.getElementById('peace-modal');
     const confessModal = document.getElementById('confess-modal');
     const nameModal = document.getElementById('name-modal');
+    const roomModal = document.getElementById('room-modal');
     const nameInput = document.getElementById('name-input');
     const confessInput = document.getElementById('confess-input');
+    const roomInput = document.getElementById('room-input');
 
     document.getElementById('btn-peace').onclick = () => peaceModal.classList.add('open');
     document.getElementById('btn-peace-close').onclick = () => {
@@ -1218,11 +1323,38 @@
     document.getElementById('btn-name-save').onclick = () => {
       const val = nameInput.value.trim();
       if (val) {
-        playerName = val;
-        updateNameTag();
+        playerName = val.slice(0, 16);
+        if (playerAvatar) playerAvatar.setName(playerName);
+        syncHeaderUI();
+        savePrefs();
+        mp.sendState(getLocalSyncPayload(false), true);
         showToast(`이름이 '${playerName}'(으)로 변경되었습니다.`);
       }
       nameModal.classList.remove('open');
+    };
+
+    document.getElementById('btn-invite').onclick = () => {
+      roomInput.value = currentRoomId;
+      renderRoomParticipants();
+      roomModal.classList.add('open');
+    };
+    document.getElementById('btn-room-close').onclick = () => roomModal.classList.remove('open');
+    document.getElementById('btn-copy-invite').onclick = async () => {
+      const targetRoom = sanitizeRoomId(roomInput.value || currentRoomId);
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', targetRoom);
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        showToast('🔗 초대 링크를 복사했습니다! 카톡 등으로 보내보세요.');
+      } catch {
+        showToast(`방 주소: ?room=${targetRoom}`);
+      }
+    };
+    document.getElementById('btn-room-join').onclick = () => {
+      const nextRoom = sanitizeRoomId(roomInput.value);
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', nextRoom);
+      window.location.href = url.toString();
     };
 
     window.addEventListener('keydown', (e) => {
@@ -1235,6 +1367,7 @@
     document.getElementById('btn-candle').onclick = lightCandle;
     document.getElementById('btn-pray').onclick = togglePray;
     document.getElementById('btn-holywater').onclick = doSignOfCross;
+    document.getElementById('btn-greet').onclick = sendGreeting;
 
     const joystickZone = document.getElementById('joystick-zone');
     const joystickKnob = document.getElementById('joystick-knob');
@@ -1303,6 +1436,7 @@
 
     const camForward = new THREE.Vector3();
     const camRight = new THREE.Vector3();
+    const camFollowTarget = new THREE.Vector3();
     const upAxis = new THREE.Vector3(0, 1, 0);
 
     const clock = new THREE.Clock();
@@ -1311,7 +1445,10 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      const pos = getAvatarPos();
       let isMoving = false;
+      let moveStrength = 0;
+
       if (!isPraying) {
         let inputX = joyX;
         let inputY = joyY;
@@ -1322,8 +1459,10 @@
 
         const inputLen = Math.hypot(inputX, inputY);
         if (inputLen > 0.08) {
+          // Manual input immediately overrides any automatic walk
+          if (autoWalk) cancelAutoWalk();
           isMoving = true;
-          const strength = Math.min(inputLen, 1);
+          moveStrength = Math.min(inputLen, 1);
           const nx = inputX / inputLen;
           const ny = inputY / inputLen;
 
@@ -1336,58 +1475,126 @@
           const dx = camRight.x * nx - camForward.x * ny;
           const dz = camRight.z * nx - camForward.z * ny;
 
-          const prevX = avatar.position.x;
-          const prevZ = avatar.position.z;
-          avatar.position.x = THREE.MathUtils.clamp(prevX + dx * 4.2 * strength * dt, -4.5, 4.5);
-          avatar.position.z = THREE.MathUtils.clamp(prevZ + dz * 4.2 * strength * dt, -10.5, 13.5);
-          avatar.rotation.y = Math.atan2(dx, dz);
+          const prevX = pos.x;
+          const prevZ = pos.z;
+          const nextX = THREE.MathUtils.clamp(prevX + dx * 4.2 * moveStrength * dt, -4.5, 4.5);
+          const minZ = Math.abs(nextX) < 1.45 ? -11.5 : -9.9;
+          pos.x = nextX;
+          pos.z = THREE.MathUtils.clamp(prevZ + dz * 4.2 * moveStrength * dt, minZ, 13.5);
+          if (playerAvatar) {
+            playerAvatar.setFacingYaw(Math.atan2(dx, dz));
+          }
 
-          const moveX = avatar.position.x - prevX;
-          const moveZ = avatar.position.z - prevZ;
+          const moveX = pos.x - prevX;
+          const moveZ = pos.z - prevZ;
           camera.position.x += moveX;
           camera.position.z += moveZ;
           controls.target.x += moveX;
           controls.target.z += moveZ;
+        } else if (autoWalk && autoWalk.waypoints.length > 0) {
+          const wp = autoWalk.waypoints[0];
+          const toX = wp.x - pos.x;
+          const toZ = wp.z - pos.z;
+          const dist = Math.hypot(toX, toZ);
+          const step = 4.6 * dt;
+
+          const prevX = pos.x;
+          const prevZ = pos.z;
+          if (dist <= step) {
+            pos.x = wp.x;
+            pos.z = wp.z;
+            autoWalk.waypoints.shift();
+          } else {
+            pos.x += (toX / dist) * step;
+            pos.z += (toZ / dist) * step;
+          }
+
+          isMoving = true;
+          moveStrength = 1;
+          if (dist > 0.001 && playerAvatar) {
+            playerAvatar.setFacingYaw(Math.atan2(toX, toZ));
+          }
+
+          const moveX = pos.x - prevX;
+          const moveZ = pos.z - prevZ;
+          camera.position.x += moveX;
+          camera.position.z += moveZ;
+          controls.target.x += moveX;
+          controls.target.z += moveZ;
+
+          if (autoWalk.waypoints.length === 0) {
+            const onArrive = autoWalk.onArrive;
+            autoWalk = null;
+            if (onArrive) onArrive();
+          }
         }
       }
 
-      if (!isPraying && activeParts.leftArm) {
-        const swing = isMoving ? Math.sin(elapsed * 10) * 0.55 : 0;
-        activeParts.leftArm.rotation.x = THREE.MathUtils.lerp(activeParts.leftArm.rotation.x, swing, 0.22);
-        activeParts.leftLeg.rotation.x = THREE.MathUtils.lerp(activeParts.leftLeg.rotation.x, -swing * 0.85, 0.22);
-        activeParts.rightLeg.rotation.x = THREE.MathUtils.lerp(activeParts.rightLeg.rotation.x, swing * 0.85, 0.22);
-        if (signCrossTimer > 0) {
-          signCrossTimer = Math.max(0, signCrossTimer - dt);
-          const p = 2.0 - signCrossTimer; // 0..2s
-          let rx = -1.2, rz = 0.2;
-          if (p < 0.5) { rx = -2.1; rz = 0.35; } // forehead
-          else if (p < 1.0) { rx = -1.1; rz = 0.35; } // chest
-          else if (p < 1.5) { rx = -1.3; rz = 0.65; } // left shoulder
-          else { rx = -1.3; rz = -0.15; } // right shoulder
-          activeParts.rightArm.rotation.x = THREE.MathUtils.lerp(activeParts.rightArm.rotation.x, rx, 0.28);
-          activeParts.rightArm.rotation.z = THREE.MathUtils.lerp(activeParts.rightArm.rotation.z, rz, 0.28);
-          if (signCrossTimer === 0) activeParts.rightArm.rotation.z = 0;
+      // Keep avatar grounded cleanly on top of marble floor, red carpet, and sanctuary steps
+      const targetGroundY = getGroundHeight(pos.x, pos.z);
+      pos.y = THREE.MathUtils.lerp(pos.y, targetGroundY, 1 - Math.exp(-14 * dt));
+
+      if (playerAvatar) {
+        playerAvatar.update(dt, elapsed, { isMoving, moveStrength });
+        // Stream position/motion to other visitors while moving (and send final stop packet once)
+        if (isMoving) {
+          mp.sendState(getLocalSyncPayload(true), false);
+          playerAvatar._wasMovingSync = true;
+        } else if (playerAvatar._wasMovingSync) {
+          mp.sendState(getLocalSyncPayload(false), true);
+          playerAvatar._wasMovingSync = false;
+        }
+      }
+
+      // Smoothly update & ground all remote visitor avatars
+      const remoteLerp = 1 - Math.exp(-10 * dt);
+      for (const entry of remoteAvatars.values()) {
+        const rp = entry.avatar.group.position;
+        const dx = entry.targetX - rp.x;
+        const dz = entry.targetZ - rp.z;
+        const dist = Math.hypot(dx, dz);
+        rp.x += dx * remoteLerp;
+        rp.z += dz * remoteLerp;
+        rp.y = THREE.MathUtils.lerp(rp.y, getGroundHeight(rp.x, rp.z), 1 - Math.exp(-14 * dt));
+        const remoteMoving = (entry.moving || dist > 0.04) && !entry.avatar.isPraying;
+        entry.avatar.update(dt, elapsed, { isMoving: remoteMoving, moveStrength: 1 });
+      }
+
+      // Animate candle ignition sparks
+      for (let i = candleSparks.length - 1; i >= 0; i--) {
+        const sp = candleSparks[i];
+        sp.life += dt;
+        if (sp.life >= sp.maxLife) {
+          scene.remove(sp.mesh);
+          sp.mesh.material.dispose();
+          candleSparks.splice(i, 1);
         } else {
-          activeParts.rightArm.rotation.x = THREE.MathUtils.lerp(activeParts.rightArm.rotation.x, -swing, 0.22);
-          activeParts.rightArm.rotation.z = THREE.MathUtils.lerp(activeParts.rightArm.rotation.z, 0, 0.22);
+          const t = sp.life / sp.maxLife;
+          sp.mesh.position.x += sp.vx * dt * (1 - t * 0.5);
+          sp.mesh.position.y += sp.vy * dt;
+          sp.mesh.position.z += sp.vz * dt * (1 - t * 0.5);
+          sp.mesh.material.opacity = (1 - t) * 0.95;
+          sp.mesh.scale.setScalar(1 - t * 0.65);
         }
-      }
-
-      if (prayerRing.visible) {
-        const ps = 1 + Math.sin(elapsed * 3.5) * 0.06;
-        prayerRing.scale.set(ps, ps, 1);
       }
 
       flames.forEach((f, i) => {
         const s = 1 + Math.sin(elapsed * 12 + i) * 0.15;
         f.scale.set(s, s * 1.2, s);
       });
+      altarFlames.forEach((f, i) => {
+        const s = 1 + Math.sin(elapsed * 10 + i * 1.3) * 0.12;
+        f.scale.set(s, s * 1.18, s);
+      });
+      votiveLight.intensity = 1.4 + flames.length * 0.22 + Math.sin(elapsed * 9.5) * 0.18;
 
       dustPoints.rotation.y = elapsed * 0.015;
       dustPoints.position.y = Math.sin(elapsed * 0.4) * 0.18;
       sanctuaryLampLight.intensity = 2.0 + Math.sin(elapsed * 3.2) * 0.35;
 
-      controls.target.lerp(new THREE.Vector3(avatar.position.x, 1.2, avatar.position.z), 0.1);
+      const targetY = pos.y + 1.05 - (playerAvatar ? playerAvatar.prayBlend * 0.18 : 0);
+      camFollowTarget.set(pos.x, targetY, pos.z);
+      controls.target.lerp(camFollowTarget, 0.1);
       controls.update();
       if (camera.position.y < 0.25) camera.position.y = 0.25;
       renderer.render(scene, camera);
@@ -1402,10 +1609,10 @@
     bgmAudio.preload = 'auto';
 
     let bgmPlaying = false;
-    let bgmUserMuted = false;
 
     function startBgm(showMsg = false) {
       bgmUserMuted = false;
+      savePrefs();
       bgmAudio.play().then(() => {
         bgmPlaying = true;
         btnBgm.textContent = '🔊 자비송';
@@ -1417,6 +1624,7 @@
     function stopBgm() {
       bgmPlaying = false;
       bgmUserMuted = true;
+      savePrefs();
       bgmAudio.pause();
       btnBgm.textContent = '🔇 자비송';
       btnBgm.classList.remove('active');
