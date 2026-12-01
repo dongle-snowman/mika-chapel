@@ -434,12 +434,15 @@ function createSpeechBubbleTexture(text) {
   ctx.font = '600 26px Pretendard, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, c.width / 2, 42);
+  ctx.fillText(text, c.width / 2, 42, 420);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// Ankle pivot Y offset in LowerLeg local space (LowerLeg origin = knee, ankle ≈ +0.435)
+const ANKLE_LOCAL_Y = 0.435;
 
 function createShoeMesh(gender, shoeColor) {
   const isFemale = gender === 'female';
@@ -455,29 +458,30 @@ function createShoeMesh(gender, shoeColor) {
     roughness: 0.72,
   });
 
+  // Geometry positioned relative to ankle pivot (0, ANKLE_LOCAL_Y, 0)
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), upperMat);
   body.scale.set(0.95, 0.58, 1.48);
-  body.position.set(0, 0.435, -0.135);
+  body.position.set(0, 0.0, -0.135);
   body.castShadow = true;
   body.receiveShadow = true;
   shoeGroup.add(body);
 
   const toe = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), upperMat);
   toe.scale.set(0.98, 0.56, 1.05);
-  toe.position.set(0, 0.455, -0.255);
+  toe.position.set(0, 0.02, -0.255);
   toe.castShadow = true;
   shoeGroup.add(toe);
 
   const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.152, 0.048, 16), soleMat);
   sole.scale.set(0.98, 1, 1.56);
-  sole.position.set(0, 0.502, -0.14);
+  sole.position.set(0, 0.067, -0.14);
   sole.receiveShadow = true;
   shoeGroup.add(sole);
 
   if (isFemale) {
     const strapMat = new THREE.MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.5 });
     const strap = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 8, 16, Math.PI), strapMat);
-    strap.position.set(0, 0.42, -0.105);
+    strap.position.set(0, -0.015, -0.105);
     strap.rotation.x = Math.PI * 0.92;
     shoeGroup.add(strap);
 
@@ -485,11 +489,10 @@ function createShoeMesh(gender, shoeColor) {
       new THREE.SphereGeometry(0.022, 8, 8),
       new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.7 })
     );
-    buckle.position.set(0, 0.365, -0.16);
+    buckle.position.set(0, -0.07, -0.16);
     shoeGroup.add(buckle);
   }
 
-  shoeGroup.rotation.x = 0.09;
   return shoeGroup;
 }
 
@@ -570,6 +573,55 @@ const _qDelta = new THREE.Quaternion();
 const _qEuler = new THREE.Quaternion();
 const _euler = new THREE.Euler();
 const _upY = new THREE.Vector3(0, 1, 0);
+const _negZ = new THREE.Vector3(0, 0, -1);
+const _qBoneWorld = new THREE.Quaternion();
+const _qModelInv = new THREE.Quaternion();
+const _vShinY = new THREE.Vector3();
+const _vShoeToe = new THREE.Vector3();
+const _vFootWorldPos = new THREE.Vector3();
+const _qFootWorld = new THREE.Quaternion();
+const _qFootParentInv = new THREE.Quaternion();
+const _vFootLocalPos = new THREE.Vector3();
+const _qFootLocal = new THREE.Quaternion();
+// Exact basis rotation from shoeGroup local space to Foot.L/R bone space:
+// Foot +X = -shoeX, Foot +Y (forward) = -shoeZ, Foot +Z (up) = -shoeY (det = +1)
+const _qShoeToFoot = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0, -1),
+    new THREE.Vector3(0, -1, 0)
+  )
+);
+
+function syncFootBoneToShoe(footBone, shoeGroup, weight) {
+  if (!footBone || !footBone.parent || !shoeGroup || weight <= 0.001) return;
+  shoeGroup.updateMatrixWorld(true);
+  // Foot bone origin sits at (0, +0.092, +0.006) in shoeGroup local space
+  _vFootWorldPos.set(0, 0.092, 0.006).applyMatrix4(shoeGroup.matrixWorld);
+  _vFootLocalPos.copy(_vFootWorldPos);
+  footBone.parent.worldToLocal(_vFootLocalPos);
+
+  shoeGroup.getWorldQuaternion(_qFootWorld).multiply(_qShoeToFoot);
+  footBone.parent.getWorldQuaternion(_qFootParentInv).invert();
+  _qFootLocal.copy(_qFootParentInv).multiply(_qFootWorld).normalize();
+
+  footBone.position.lerp(_vFootLocalPos, weight);
+  footBone.quaternion.slerp(_qFootLocal, weight);
+  footBone.updateMatrixWorld(true);
+}
+
+function computeLevelAnklePitch(lowerLegBone, modelRoot) {
+  if (!lowerLegBone || !modelRoot) return 0;
+  lowerLegBone.getWorldQuaternion(_qBoneWorld);
+  modelRoot.getWorldQuaternion(_qModelInv).invert();
+  _qBoneWorld.premultiply(_qModelInv);
+
+  _vShinY.copy(_upY).applyQuaternion(_qBoneWorld);
+  _vShoeToe.copy(_negZ).applyQuaternion(_qBoneWorld);
+
+  if (_vShinY.y >= -0.25) return 0;
+  return THREE.MathUtils.clamp(Math.atan2(_vShoeToe.y, -_vShinY.y), -0.65, 0.65);
+}
 
 function aimBoneTowardCharDir(bone, charRoot, desiredDirChar, weight) {
   if (!bone || !bone.parent || weight <= 0.001) return;
@@ -634,6 +686,8 @@ export class ChapelAvatar {
     this.activeClipName = null;
     this.bones = {};
     this.veilMesh = null;
+    this.shoeL = null;
+    this.shoeR = null;
     this.hairGroup = null;
     this.hairMaterial = null;
     this.browsMaterial = null;
@@ -643,7 +697,10 @@ export class ChapelAvatar {
     // Smooth action state values
     this.isPraying = false;
     this.prayBlend = 0;
+    this.standBlend = 1;
     this.signCrossTimer = 0;
+    this.signCrossDuration = 4.4;
+    this.signCrossAmenShown = false;
     this.candleTimer = 0;
     this.speechTimer = 0;
     this.speechDuration = 3.6;
@@ -782,6 +839,8 @@ export class ChapelAvatar {
       this.actions = {};
       this.bones = {};
       this.veilMesh = null;
+      this.shoeL = null;
+      this.shoeR = null;
       this.hairGroup = null;
       this.hairMaterial = null;
       this.browsMaterial = null;
@@ -794,7 +853,7 @@ export class ChapelAvatar {
 
     const cloned = SkeletonUtils.clone(cached.scene);
     cloned.scale.setScalar(this.modelScale);
-    cloned.position.y = 0.032;
+    cloned.position.y = 0.02;
 
     const palette = spec.palette;
     cloned.traverse((obj) => {
@@ -885,18 +944,20 @@ export class ChapelAvatar {
       }
     }
 
-    // Attach sculpted 3D shoes
+    // Attach sculpted 3D shoes pivoted at the ankle for ground-leveling
     const lowerLegL = this.getBone('LowerLeg.L');
     const lowerLegR = this.getBone('LowerLeg.R');
     if (lowerLegL) {
       const shoeL = createShoeMesh(this.gender, spec.shoeColor);
-      shoeL.position.x = -0.008;
+      shoeL.position.set(-0.008, ANKLE_LOCAL_Y, 0);
       lowerLegL.add(shoeL);
+      this.shoeL = shoeL;
     }
     if (lowerLegR) {
       const shoeR = createShoeMesh(this.gender, spec.shoeColor);
-      shoeR.position.x = 0.008;
+      shoeR.position.set(0.008, ANKLE_LOCAL_Y, 0);
       lowerLegR.add(shoeR);
+      this.shoeR = shoeR;
     }
 
     // Bind shared 6 animations
@@ -1016,7 +1077,9 @@ export class ChapelAvatar {
   }
 
   triggerSignOfCross() {
-    this.signCrossTimer = 2.2;
+    this.signCrossTimer = this.signCrossDuration;
+    this.signCrossAmenShown = false;
+    this.showSpeechBubble('✝️ 성부와 성자와 성령의 이름으로', 2.25);
   }
 
   triggerCandleAction() {
@@ -1066,7 +1129,10 @@ export class ChapelAvatar {
     this.mixer.update(dt);
     this.group.updateMatrixWorld(true);
 
-    const bodyBone = this.getBone('Body');
+    const hipsBone = this.getBone('Hips');
+    // GLTFLoader deduplicates duplicate mesh/bone name "Body" (e.g. Body_1), so resolve reliably via Hips.parent
+    const bodyBone =
+      hipsBone && hipsBone.parent && hipsBone.parent.isBone ? hipsBone.parent : this.getBone('Body');
     const torsoBone = this.getBone('Torso');
     const headBone = this.getBone('Head');
     const upperArmL = this.getBone('UpperArm.L');
@@ -1077,69 +1143,146 @@ export class ChapelAvatar {
     const lowerLegL = this.getBone('LowerLeg.L');
     const upperLegR = this.getBone('UpperLeg.R');
     const lowerLegR = this.getBone('LowerLeg.R');
+    const footBoneL = this.getBone('Foot.L');
+    const footBoneR = this.getBone('Foot.R');
 
-    const baseFootLift = 0.032;
+    const targetStand = !isMoving && !this.isPraying ? 1 : 0;
+    this.standBlend = THREE.MathUtils.lerp(this.standBlend, targetStand, 1 - Math.exp(-8 * dt));
+    if (Math.abs(this.standBlend - targetStand) < 0.002) this.standBlend = targetStand;
+
+    const baseFootLift = 0.02;
+    this.modelRoot.position.y = baseFootLift;
+
+    // 1) Serene upright standing posture (straighten Quaternius crouched Idle knees so feet stay flat)
+    const uprightW = this.standBlend * (1 - this.prayBlend);
+    if (uprightW > 0.002) {
+      aimBoneTowardCharDir(upperLegL, this.modelRoot, _vD.set(0.03, -0.999, 0.02), uprightW * 0.9);
+      aimBoneTowardCharDir(upperLegR, this.modelRoot, _vD.set(-0.03, -0.999, 0.02), uprightW * 0.9);
+      aimBoneTowardCharDir(lowerLegL, this.modelRoot, _vD.set(0.02, -0.999, -0.02), uprightW * 0.95);
+      aimBoneTowardCharDir(lowerLegR, this.modelRoot, _vD.set(-0.02, -0.999, -0.02), uprightW * 0.95);
+    }
+
+    // 2) Deep, reverent kneeling prayer posture (knees resting on top of floor, deep ~138° fold)
     if (this.prayBlend > 0.002) {
       const w = this.prayBlend * this.prayBlend * (3 - 2 * this.prayBlend);
-      this.modelRoot.position.y = THREE.MathUtils.lerp(baseFootLift, -0.095, w);
       if (bodyBone) {
-        bodyBone.position.y = THREE.MathUtils.lerp(bodyBone.position.y, 0.49, w);
+        bodyBone.position.y = THREE.MathUtils.lerp(bodyBone.position.y, 0.45, w);
+        bodyBone.position.z = THREE.MathUtils.lerp(bodyBone.position.z, -0.05, w);
         bodyBone.updateMatrixWorld(true);
       }
 
-      aimBoneTowardCharDir(upperLegL, this.modelRoot, _vD.set(0.05, -0.98, 0.14), w);
-      aimBoneTowardCharDir(upperLegR, this.modelRoot, _vD.set(-0.05, -0.98, 0.14), w);
-      aimBoneTowardCharDir(lowerLegL, this.modelRoot, _vD.set(0.04, -0.1, -0.99), w);
-      aimBoneTowardCharDir(lowerLegR, this.modelRoot, _vD.set(-0.04, -0.1, -0.99), w);
+      // Thighs angled forward-down (~42°), shins folded sharply back (~138° knee bend) resting along carpet
+      aimBoneTowardCharDir(upperLegL, this.modelRoot, _vD.set(0.05, -0.74, 0.67), w);
+      aimBoneTowardCharDir(upperLegR, this.modelRoot, _vD.set(-0.05, -0.74, 0.67), w);
+      aimBoneTowardCharDir(lowerLegL, this.modelRoot, _vD.set(0.04, 0.08, -0.996), w);
+      aimBoneTowardCharDir(lowerLegR, this.modelRoot, _vD.set(-0.04, 0.08, -0.996), w);
 
-      const breathe = Math.sin(elapsed * 1.9) * 0.025 * w;
-      applyLocalEulerOverlay(torsoBone, 0.14 + breathe, 0, 0, w);
-      applyLocalEulerOverlay(headBone, 0.34 + breathe * 0.8, 0, 0, w);
+      const breathe = Math.sin(elapsed * 1.9) * 0.022 * w;
+      applyLocalEulerOverlay(torsoBone, 0.18 + breathe, 0, 0, w);
+      applyLocalEulerOverlay(headBone, 0.36 + breathe * 0.8, 0, 0, w);
 
-      aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.22, -0.7, 0.68), w);
-      aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.04, 1.36, 0.68), w);
-
+      // Clasped hands centered at lowered chest level
       if (this.signCrossTimer <= 0) {
-        aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.22, -0.7, 0.68), w);
-        aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(-0.04, 1.36, 0.68), w);
+        aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.24, -0.68, 0.69), w);
+        aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.035, 1.15, 0.62), w);
+        aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.24, -0.68, 0.69), w);
+        aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(-0.035, 1.15, 0.62), w);
       }
-    } else {
-      this.modelRoot.position.y = baseFootLift;
     }
 
-    const shScale = THREE.MathUtils.lerp(1.0, 1.18, this.prayBlend);
+    // 3) Dynamic ankle leveling: dead-flat soles when standing, natural plantar-flexion when kneeling
+    const kneelFlex = 0.85;
+    const kneelW = this.prayBlend * this.prayBlend * (3 - 2 * this.prayBlend);
+    const levelStrength = THREE.MathUtils.lerp(0.55, 1.0, this.standBlend);
+    if (this.shoeL && lowerLegL) {
+      const flatL = computeLevelAnklePitch(lowerLegL, this.modelRoot) * levelStrength;
+      this.shoeL.rotation.x = THREE.MathUtils.lerp(flatL, kneelFlex, kneelW);
+    }
+    if (this.shoeR && lowerLegR) {
+      const flatR = computeLevelAnklePitch(lowerLegR, this.modelRoot) * levelStrength;
+      this.shoeR.rotation.x = THREE.MathUtils.lerp(flatR, kneelFlex, kneelW);
+    }
+
+    // Sync sibling IK Foot.L / Foot.R bones to the leveled/kneeling shoes so skinned ankles never stretch
+    const footSyncW = Math.max(uprightW, kneelW);
+    if (footSyncW > 0.002) {
+      syncFootBoneToShoe(footBoneL, this.shoeL, footSyncW);
+      syncFootBoneToShoe(footBoneR, this.shoeR, footSyncW);
+    }
+
+    const shScale = THREE.MathUtils.lerp(1.0, 1.24, this.prayBlend);
     this.contactShadow.scale.set(shScale, shScale, 1);
 
+    // 4) Full Liturgical Sign of the Cross (성부와 성자와 성령의 이름으로 -> 아멘 합장 기도)
+    let signAmenGlow = 0;
     if (this.signCrossTimer > 0) {
       this.signCrossTimer = Math.max(0, this.signCrossTimer - dt);
-      const total = 2.2;
-      const p = (total - this.signCrossTimer) / total;
+      const elapsedCross = this.signCrossDuration - this.signCrossTimer;
+      const crossPhaseEnd = 2.2;
+      const yOff = -this.prayBlend * 0.47;
 
-      const env = p < 0.12 ? p / 0.12 : p > 0.86 ? (1 - p) / 0.14 : 1;
-      const w = THREE.MathUtils.clamp(env, 0, 1);
-      const yOff = -this.prayBlend * 0.48;
+      if (elapsedCross < crossPhaseEnd) {
+        // Phase 1: Right hand traces Forehead -> Chest -> Left Shoulder (+X) -> Right Shoulder (-X)
+        const p = elapsedCross / crossPhaseEnd;
+        const env = p < 0.1 ? p / 0.1 : 1;
+        const w = THREE.MathUtils.clamp(env, 0, 1);
 
-      const pts = [
-        [0.0, 2.86 + yOff, 0.68],
-        [0.0, 1.66 + yOff, 0.68],
-        [0.44, 1.92 + yOff, 0.62],
-        [-0.44, 1.92 + yOff, 0.62],
-        [0.0, 1.78 + yOff, 0.66],
-      ];
-      const segF = THREE.MathUtils.clamp(p * (pts.length - 1), 0, pts.length - 1.0001);
-      const idx = Math.floor(segF);
-      const localT = segF - idx;
-      const st = localT * localT * (3 - 2 * localT);
-      const a = pts[idx];
-      const b = pts[idx + 1];
-      const tx = THREE.MathUtils.lerp(a[0], b[0], st);
-      const ty = THREE.MathUtils.lerp(a[1], b[1], st);
-      const tz = THREE.MathUtils.lerp(a[2], b[2], st);
+        const pts = [
+          [0.0, 2.68 + yOff, 0.64], // 성부와 (이마)
+          [0.0, 1.66 + yOff, 0.64], // 성자와 (가슴)
+          [0.42, 1.9 + yOff, 0.6], // 성령의 (왼쪽 어깨)
+          [-0.42, 1.9 + yOff, 0.6], // 이름으로 (오른쪽 어깨)
+        ];
+        const segF = THREE.MathUtils.clamp(p * (pts.length - 1), 0, pts.length - 1.0001);
+        const idx = Math.floor(segF);
+        const localT = segF - idx;
+        const st = localT * localT * (3 - 2 * localT);
+        const a = pts[idx];
+        const b = pts[idx + 1];
+        const tx = THREE.MathUtils.lerp(a[0], b[0], st);
+        const ty = THREE.MathUtils.lerp(a[1], b[1], st);
+        const tz = THREE.MathUtils.lerp(a[2], b[2], st);
 
-      const liftY = THREE.MathUtils.clamp((ty - (1.85 + yOff)) * 0.78, -0.45, 0.65);
-      aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.34 + tx * 0.28, -0.15 + liftY, 0.88), w);
-      aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(tx, ty, tz), w);
-      applyLocalEulerOverlay(headBone, 0.12, 0, 0, w * (1 - this.prayBlend * 0.6));
+        const liftY = THREE.MathUtils.clamp((ty - (1.82 + yOff)) * 0.78, -0.42, 0.68);
+        aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.32 + tx * 0.28, -0.14 + liftY, 0.88), w);
+        aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(tx, ty, tz), w);
+
+        // Left hand rests reverently over lower chest while tracing the cross
+        const leftRestW = w * 0.85;
+        aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.24, -0.76, 0.6), leftRestW);
+        aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.08, 1.54 + yOff, 0.56), leftRestW);
+
+        applyLocalEulerOverlay(headBone, 0.14, 0, 0, w * (1 - this.prayBlend * 0.6));
+      } else {
+        // Phase 2: "아멘" — Both hands clasp together at chest + reverent bow & golden aura
+        if (!this.signCrossAmenShown) {
+          this.signCrossAmenShown = true;
+          this.showSpeechBubble('🙏 아멘', 2.2);
+        }
+        const amenDur = this.signCrossDuration - crossPhaseEnd; // 2.2s
+        const p2 = THREE.MathUtils.clamp((elapsedCross - crossPhaseEnd) / amenDur, 0, 1);
+        const blendIn = THREE.MathUtils.clamp(p2 / 0.18, 0, 1);
+        const blendOut = this.isPraying ? 1 : THREE.MathUtils.clamp((1 - p2) / 0.22, 0, 1);
+        const w = Math.min(blendIn, blendOut);
+        const smoothW = w * w * (3 - 2 * w);
+        signAmenGlow = smoothW;
+
+        const claspY = 1.62 + yOff;
+        // Transition right arm smoothly from right shoulder into clasped chest hands
+        const rStart = THREE.MathUtils.clamp(p2 / 0.22, 0, 1);
+        const rEase = rStart * rStart * (3 - 2 * rStart);
+        const rxTarget = THREE.MathUtils.lerp(-0.36, -0.035, rEase);
+        const ryTarget = THREE.MathUtils.lerp(1.86 + yOff, claspY, rEase);
+
+        aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.24, -0.68, 0.69), smoothW);
+        aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.035, claspY, 0.64), smoothW);
+        aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.24, -0.68, 0.69), smoothW);
+        aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(rxTarget, ryTarget, 0.64), smoothW);
+
+        const bowRemain = 1 - this.prayBlend * 0.7;
+        applyLocalEulerOverlay(torsoBone, 0.16, 0, 0, smoothW * bowRemain);
+        applyLocalEulerOverlay(headBone, 0.34, 0, 0, smoothW * bowRemain);
+      }
     }
 
     if (this.candleTimer > 0 && this.signCrossTimer <= 0) {
@@ -1173,9 +1316,10 @@ export class ChapelAvatar {
       }
     }
 
-    if (this.prayBlend > 0.02) {
+    const ringIntensity = Math.max(this.prayBlend, signAmenGlow * 0.85);
+    if (ringIntensity > 0.02) {
       this.prayerRing.visible = true;
-      this.prayerRing.material.opacity = 0.65 * this.prayBlend;
+      this.prayerRing.material.opacity = 0.65 * ringIntensity;
       const ps = 1 + Math.sin(elapsed * 3.2) * 0.06;
       this.prayerRing.scale.set(ps, ps, 1);
     } else {
