@@ -815,11 +815,11 @@ export class ChapelAvatar {
   async setCharacter(characterId, fallbackGender = 'female') {
     const nextId = normalizeCharacterId(characterId, fallbackGender);
     if (this.characterId === nextId && this.modelRoot) return;
-    this.characterId = nextId;
-    this.gender = getCharacterSpec(nextId).gender;
     const token = ++this._loadToken;
     await ensureCharacterLoaded(nextId);
     if (this._loadToken === token) {
+      this.characterId = nextId;
+      this.gender = getCharacterSpec(nextId).gender;
       this.rebuildModel();
     }
   }
