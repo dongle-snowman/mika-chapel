@@ -75,7 +75,7 @@
       position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
       background: rgba(253, 230, 138, 0.94); color: #0f172a; font-weight: 600;
       padding: 8px 18px; border-radius: 999px; font-size: 13px;
-      opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 50;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 38;
       white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
     }
     #joystick-zone {
@@ -100,7 +100,7 @@
 
     /* Modals */
     .modal-backdrop {
-      display: none; position: fixed; inset: 0; z-index: 40;
+      display: none; position: fixed; inset: 0; z-index: 45;
       background: rgba(6, 8, 16, 0.72); backdrop-filter: blur(6px);
       align-items: center; justify-content: center; padding: 16px;
     }
@@ -134,7 +134,7 @@
     #character-modal {
       background: transparent; backdrop-filter: none;
       justify-content: flex-end; align-items: center; padding: 16px;
-      pointer-events: none;
+      pointer-events: none; z-index: 32;
     }
     .char-modal-card {
       max-width: 368px; text-align: left; background: rgba(15, 23, 42, 0.92);
@@ -641,7 +641,7 @@
     roseFrame.position.set(0, 9.8, -16.12);
     scene.add(roseFrame);
 
-    // Volumetric-style Light Shafts (God Rays)
+    // Volumetric-style Light Shafts (God Rays — boosted during Peace Prayer)
     const rayMat = new THREE.MeshBasicMaterial({
       color: 0xfde68a,
       transparent: true,
@@ -654,6 +654,26 @@
     mainRay.position.set(0, 5.4, -10.8);
     mainRay.rotation.x = Math.PI / 4.2;
     scene.add(mainRay);
+
+    const sideRayMat = new THREE.MeshBasicMaterial({
+      color: 0xfef3c7,
+      transparent: true,
+      opacity: 0.032,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const sideRayL = new THREE.Mesh(new THREE.ConeGeometry(2.8, 14, 18, 1, true), sideRayMat);
+    sideRayL.position.set(-2.4, 5.6, -10.4);
+    sideRayL.rotation.set(Math.PI / 4.4, 0, -0.18);
+    const sideRayR = new THREE.Mesh(new THREE.ConeGeometry(2.8, 14, 18, 1, true), sideRayMat);
+    sideRayR.position.set(2.4, 5.6, -10.4);
+    sideRayR.rotation.set(Math.PI / 4.4, 0, 0.18);
+    scene.add(sideRayL, sideRayR);
+
+    const roseGlowLight = new THREE.PointLight(0xfef08a, 1.4, 24, 1.3);
+    roseGlowLight.position.set(0, 9.2, -14.8);
+    scene.add(roseGlowLight);
 
     // Floating Golden Dust Motes
     const dustCount = 180;
@@ -795,10 +815,13 @@
     jGroup.add(jTorso, jLoin, jLegs, jHead, jHair, jHalo);
     scene.add(jGroup);
 
-    // --- Confessional Booth (고해성사실) on Left Side Aisle ---
+    // --- Confessional Booth (고해성사실) centered cleanly in Left Side Aisle ---
+    const CONFESSIONAL_POS = { x: -7.6, z: 3.5 };
+    const CONFESSIONAL_KNEEL_SPOT = { x: -6.48, z: 2.72, faceYaw: -Math.PI / 2 };
     const confessional = new THREE.Group();
-    confessional.position.set(-7.3, 0, 4.0);
+    confessional.position.set(CONFESSIONAL_POS.x, 0, CONFESSIONAL_POS.z);
     confessional.rotation.y = Math.PI / 2;
+    confessional.userData.interactive = 'confessional';
     const confBody = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.7, 1.35), oakMat);
     confBody.position.y = 1.35;
     confBody.castShadow = true;
@@ -901,36 +924,118 @@
     }
 
     // --- Holy Water Fonts at Entrance (입구 성수반 2개) ---
-    [-1.6, 1.6].forEach((hx) => {
+    const HOLY_WATER_FONTS = [
+      { idx: 0, x: -1.6, z: 12.6, standX: -0.92, standZ: 12.6, faceYaw: -Math.PI / 2 },
+      { idx: 1, x: 1.6, z: 12.6, standX: 0.92, standZ: 12.6, faceYaw: Math.PI / 2 },
+    ];
+    const holyWaterGroup = new THREE.Group();
+    scene.add(holyWaterGroup);
+    HOLY_WATER_FONTS.forEach((font) => {
+      const fGroup = new THREE.Group();
+      fGroup.userData = { interactive: 'holywater', fontIdx: font.idx };
       const fontPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.85, 12), marbleMat);
-      fontPedestal.position.set(hx, 0.425, 12.6);
+      fontPedestal.position.set(font.x, 0.425, font.z);
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.14, 0.22, 16), marbleMat);
-      bowl.position.set(hx, 0.92, 12.6);
+      bowl.position.set(font.x, 0.92, font.z);
       const water = new THREE.Mesh(
         new THREE.CircleGeometry(0.26, 16),
         new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.3 })
       );
       water.rotation.x = -Math.PI / 2;
-      water.position.set(hx, 1.035, 12.6);
-      scene.add(fontPedestal, bowl, water);
+      water.position.set(font.x, 1.035, font.z);
+      fGroup.add(fontPedestal, bowl, water);
+      holyWaterGroup.add(fGroup);
     });
 
     // --- Pews with Armrests & Velvet Kneelers ---
-    for (let z = 8.5; z >= -7.5; z -= 2.6) {
+    const PEW_ROWS = [8.5, 5.9, 3.3, 0.7, -1.9, -4.5, -7.1];
+    const pewsGroup = new THREE.Group();
+    scene.add(pewsGroup);
+    PEW_ROWS.forEach((z) => {
       [-3.1, 3.1].forEach((x) => {
+        const pewUnit = new THREE.Group();
+        pewUnit.userData = { interactive: 'pew', pewX: x, pewZ: z };
         const seat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.55), woodMat);
         seat.position.set(x, 0.5, z);
         const back = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.68, 0.1), woodMat);
         back.position.set(x, 0.86, z + 0.24);
         const kneeler = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.08, 0.22), velvetMat);
         kneeler.position.set(x, 0.14, z + 0.52);
-        scene.add(seat, back, kneeler);
+        pewUnit.add(seat, back, kneeler);
         [-1.6, 1.6].forEach((ax) => {
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.95, 0.62), woodMat);
           arm.position.set(x + ax, 0.48, z + 0.03);
-          scene.add(arm);
+          pewUnit.add(arm);
         });
+        pewsGroup.add(pewUnit);
       });
+    });
+
+    // --- Chapel Obstacle Collision Map (Pews, Pillars, Fonts, Rails, Stand, Confessional, Altar) ---
+    const CHAPEL_OBSTACLES = [];
+    // 10 Gothic Pillars
+    for (let z = 11; z >= -11; z -= 5.5) {
+      [-5.6, 5.6].forEach((x) => {
+        CHAPEL_OBSTACLES.push({ minX: x - 0.56, maxX: x + 0.56, minZ: z - 0.56, maxZ: z + 0.56 });
+      });
+    }
+    // 14 Pews (wood seat/back/armrests — leaves kneeler behind pew accessible!)
+    PEW_ROWS.forEach((z) => {
+      [-3.1, 3.1].forEach((x) => {
+        CHAPEL_OBSTACLES.push({ minX: x - 1.66, maxX: x + 1.66, minZ: z - 0.3, maxZ: z + 0.32 });
+      });
+    });
+    // 2 Holy Water Fonts
+    HOLY_WATER_FONTS.forEach((f) => {
+      CHAPEL_OBSTACLES.push({ minX: f.x - 0.34, maxX: f.x + 0.34, minZ: f.z - 0.34, maxZ: f.z + 0.34 });
+    });
+    // Communion Rails (center aisle x ∈ [-1.55, 1.55] remains open)
+    CHAPEL_OBSTACLES.push({ minX: -5.05, maxX: -1.55, minZ: -10.35, maxZ: -10.05 });
+    CHAPEL_OBSTACLES.push({ minX: 1.55, maxX: 5.05, minZ: -10.35, maxZ: -10.05 });
+    // Votive Candle Stand
+    CHAPEL_OBSTACLES.push({ minX: 2.22, maxX: 4.18, minZ: -9.58, maxZ: -8.62 });
+    // Confessional Booth (back to curtains; leaves velvet kneeler step accessible)
+    CHAPEL_OBSTACLES.push({ minX: -8.35, maxX: -6.88, minZ: 2.22, maxZ: 4.78 });
+    // High Altar, Lectern & Side Shrine Pedestals
+    CHAPEL_OBSTACLES.push({ minX: -1.85, maxX: 1.85, minZ: -13.95, maxZ: -12.45 });
+    CHAPEL_OBSTACLES.push({ minX: -3.18, maxX: -2.42, minZ: -12.35, maxZ: -11.65 });
+    CHAPEL_OBSTACLES.push({ minX: -4.6, maxX: -3.6, minZ: -14.7, maxZ: -13.7 });
+    CHAPEL_OBSTACLES.push({ minX: 3.6, maxX: 4.6, minZ: -14.7, maxZ: -13.7 });
+
+    function resolveChapelCollision(nx, nz, radius = 0.35) {
+      let x = THREE.MathUtils.clamp(nx, -8.05, 8.05);
+      let z = THREE.MathUtils.clamp(nz, -11.75, 14.8);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < CHAPEL_OBSTACLES.length; i++) {
+          const b = CHAPEL_OBSTACLES[i];
+          const cx = THREE.MathUtils.clamp(x, b.minX, b.maxX);
+          const cz = THREE.MathUtils.clamp(z, b.minZ, b.maxZ);
+          const dx = x - cx;
+          const dz = z - cz;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < radius * radius) {
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              const push = radius - dist;
+              x += (dx / dist) * push;
+              z += (dz / dist) * push;
+            } else {
+              const penL = Math.abs(x - b.minX);
+              const penR = Math.abs(b.maxX - x);
+              const penT = Math.abs(z - b.minZ);
+              const penB = Math.abs(b.maxZ - z);
+              const m = Math.min(penL, penR, penT, penB);
+              if (m === penL) x = b.minX - radius;
+              else if (m === penR) x = b.maxX + radius;
+              else if (m === penT) z = b.minZ - radius;
+              else z = b.maxZ + radius;
+            }
+          }
+        }
+        x = THREE.MathUtils.clamp(x, -8.05, 8.05);
+        z = THREE.MathUtils.clamp(z, -11.75, 14.8);
+      }
+      return { x, z };
     }
 
     // --- Ground Elevation Helper (marble floor, red carpet, sanctuary steps) ---
@@ -949,6 +1054,7 @@
     // --- Votive Candle Stand (봉헌대 — front right open chapel area in front of communion rail) ---
     const CANDLE_STAND_POS = { x: 3.2, z: -9.1 };
     const candleStandGroup = new THREE.Group();
+    candleStandGroup.userData.interactive = 'candle';
     scene.add(candleStandGroup);
 
     const standTop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.9), pillarMat);
@@ -996,6 +1102,122 @@
         });
       }
     }
+
+    // --- Step 3 Sacred 3D Visual Effects (Prayer Light Motes, Holy Water Ripples, Confessional Ascension, Peace God-Rays) ---
+    const prayerMotes = [];
+    const prayerMoteGeo = new THREE.SphereGeometry(0.024, 6, 6);
+    function spawnPrayerMote(ax, ay, az) {
+      if (prayerMotes.length >= 44) return;
+      const mat = new THREE.MeshBasicMaterial({
+        color: Math.random() > 0.35 ? 0xfef08a : 0xfffbeb,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(prayerMoteGeo, mat);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.22 + Math.random() * 0.34;
+      mesh.position.set(ax + Math.cos(ang) * rad, ay + 0.18 + Math.random() * 0.35, az + Math.sin(ang) * rad);
+      scene.add(mesh);
+      prayerMotes.push({
+        mesh,
+        baseX: ax,
+        baseZ: az,
+        ang,
+        rad,
+        angVel: (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.5),
+        vy: 0.34 + Math.random() * 0.28,
+        life: 0,
+        maxLife: 1.9 + Math.random() * 1.1,
+      });
+    }
+
+    const waterRipples = [];
+    const rippleGeo = new THREE.RingGeometry(0.04, 0.068, 24);
+    function spawnHolyWaterRipple(fx, fz) {
+      for (let i = 0; i < 3; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i === 0 ? 0xe0f2fe : 0x7dd3fc,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const ring = new THREE.Mesh(rippleGeo, mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(fx, 1.044, fz);
+        scene.add(ring);
+        waterRipples.push({
+          mesh: ring,
+          delay: i * 0.22,
+          life: 0,
+          maxLife: 1.05,
+        });
+      }
+      // Delicate silver-blue water droplet sparkles above font
+      for (let i = 0; i < 10; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xbae6fd,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(sparkGeo, mat);
+        mesh.position.set(fx, 1.08, fz);
+        const a = Math.random() * Math.PI * 2;
+        const s = 0.12 + Math.random() * 0.25;
+        scene.add(mesh);
+        candleSparks.push({
+          mesh,
+          vx: Math.cos(a) * s,
+          vy: 0.45 + Math.random() * 0.55,
+          vz: Math.sin(a) * s,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.35,
+        });
+      }
+    }
+
+    const confessParticles = [];
+    const confessOrbGeo = new THREE.SphereGeometry(0.042, 8, 8);
+    function spawnConfessAscension(sx = -6.7, sz = 2.72) {
+      for (let i = 0; i < 42; i++) {
+        const isPlatinum = i % 3 !== 0;
+        const mat = new THREE.MeshBasicMaterial({
+          color: isPlatinum ? 0xf8fafc : 0xfef08a,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(confessOrbGeo, mat);
+        mesh.position.set(sx, 0.9, sz);
+        scene.add(mesh);
+        confessParticles.push({
+          mesh,
+          delay: (i / 42) * 1.15 + Math.random() * 0.15,
+          life: 0,
+          maxLife: 2.8 + Math.random() * 1.1,
+          startX: sx + (Math.random() - 0.5) * 0.55,
+          startY: 0.75 + Math.random() * 0.5,
+          startZ: sz + (Math.random() - 0.5) * 0.55,
+          endX: (Math.random() - 0.5) * 2.2,
+          endY: 9.6 + (Math.random() - 0.5) * 1.8,
+          endZ: -15.7,
+          swirlPhase: Math.random() * Math.PI * 2,
+          swirlAmp: 0.35 + Math.random() * 0.65,
+          baseScale: 0.7 + Math.random() * 0.85,
+        });
+      }
+    }
+
+    let peaceModalOpen = false;
+    let peaceGlowTimer = 0;
+    let peaceGlowLevel = 0;
+    let prayerMoteAccum = 0;
 
     const flames = [];
     function getCandleSlotCoords(idx) {
@@ -1224,8 +1446,18 @@
         if (!entry) return;
         if (ev.type === 'signCross') {
           entry.avatar.triggerSignOfCross();
+        } else if (ev.type === 'holyWater') {
+          const fIdx = parseInt(ev.text, 10) === 1 ? 1 : 0;
+          const font = HOLY_WATER_FONTS[fIdx];
+          entry.avatar.triggerHolyWaterDip();
+          if (font) spawnHolyWaterRipple(font.x, font.z);
         } else if (ev.type === 'candle') {
           entry.avatar.triggerCandleAction();
+        } else if (ev.type === 'confessGlow') {
+          spawnConfessAscension(CONFESSIONAL_POS.x + 0.9, CONFESSIONAL_KNEEL_SPOT.z);
+        } else if (ev.type === 'peaceGlow') {
+          peaceGlowTimer = Math.max(peaceGlowTimer, 4.8);
+          entry.avatar.showSpeechBubble('🕊️ 주님의 평화를 빕니다');
         } else if (ev.type === 'greet' && ev.text) {
           entry.avatar.showSpeechBubble(ev.text);
           showToast(`💬 ${data.name || '방문자'}: ${ev.text}`);
@@ -1479,16 +1711,180 @@
       el._timer = setTimeout(() => (el.style.opacity = '0'), 2600);
     }
 
-    // --- Auto-walk Waypoint Controller (walk to votive candle stand & ignite) ---
+    // --- Step 3: Smart Chapel Waypoint Controller & Sacred Location Actions ---
     let autoWalk = null; // { waypoints: [{x,z}], onArrive: fn }
-    let pendingCandleTimeout = null;
+    let pendingActionTimeout = null;
 
     function cancelAutoWalk() {
       autoWalk = null;
-      if (pendingCandleTimeout) {
-        clearTimeout(pendingCandleTimeout);
-        pendingCandleTimeout = null;
+      if (pendingActionTimeout) {
+        clearTimeout(pendingActionTimeout);
+        pendingActionTimeout = null;
       }
+    }
+
+    function setLocalPraying(praying, silent = false) {
+      isPraying = Boolean(praying);
+      if (playerAvatar) playerAvatar.setPraying(isPraying);
+      document.getElementById('btn-pray').classList.toggle('active', isPraying);
+      renderRoomParticipants();
+      mp.sendState(getLocalSyncPayload(false), true);
+      if (!silent) {
+        showToast(isPraying ? '🙏 무릎을 꿇고 기도를 시작합니다.' : '자리에서 일어났습니다.');
+      }
+    }
+
+    const SIDE_AISLE_CROSS_ZS = [9.65, 7.2, 2.0, -3.2, -8.08];
+    const PEW_CORRIDOR_ZS = [9.22, 6.62, 4.02, 1.42, -1.18, -3.78, -6.38, -8.08];
+
+    function pickNearestZ(z, candidates) {
+      let best = candidates[0];
+      let bestD = Infinity;
+      for (const cz of candidates) {
+        const d = Math.abs(z - cz);
+        if (d < bestD) {
+          bestD = d;
+          best = cz;
+        }
+      }
+      return best;
+    }
+
+    function buildChapelPath(sx, sz, tx, tz, destCorridorZ = null) {
+      const raw = [];
+      const sameCorridor =
+        Math.abs(sz - tz) < 0.85 &&
+        ((Math.abs(sx) <= 4.8 && Math.abs(tx) <= 4.8 && Math.sign(sx || 1) === Math.sign(tx || 1)) ||
+          (Math.abs(sx) <= 1.3 && Math.abs(tx) <= 1.3));
+
+      if (!sameCorridor) {
+        // 1) Exit current zone into open center aisle (x = 0)
+        if (Math.abs(sx) > 1.25) {
+          if (sz > -7.8 && sz < 9.5) {
+            if (Math.abs(sx) > 4.9) {
+              const exitZ = pickNearestZ(sz, SIDE_AISLE_CROSS_ZS);
+              raw.push({ x: sx, z: exitZ });
+              raw.push({ x: 0, z: exitZ });
+            } else {
+              const exitZ = pickNearestZ(sz, PEW_CORRIDOR_ZS);
+              if (Math.abs(exitZ - sz) > 0.35) raw.push({ x: sx, z: exitZ });
+              raw.push({ x: 0, z: exitZ });
+            }
+          } else {
+            raw.push({ x: 0, z: sz });
+          }
+        }
+
+        // 2) Move along center aisle to destination corridor
+        const enterZ = destCorridorZ !== null ? destCorridorZ : tz;
+        if (Math.abs(tx) > 1.15 || Math.abs(enterZ - sz) > 0.5) {
+          raw.push({ x: 0, z: enterZ });
+        }
+        if (Math.abs(tx) > 4.9 && Math.abs(enterZ - tz) > 0.15) {
+          raw.push({ x: tx, z: enterZ });
+        }
+      }
+      raw.push({ x: tx, z: tz });
+
+      // Remove redundant tiny segments
+      const waypoints = [];
+      let lx = sx;
+      let lz = sz;
+      for (const p of raw) {
+        if (Math.hypot(p.x - lx, p.z - lz) > 0.14) {
+          waypoints.push(p);
+          lx = p.x;
+          lz = p.z;
+        }
+      }
+      return waypoints;
+    }
+
+    function getKneelPadLift(x, z, prayBlend) {
+      if (prayBlend <= 0.01) return 0;
+      // Confessional velvet kneeler step
+      if (x >= -6.7 && x <= -6.15 && z >= 2.2 && z <= 4.8) {
+        return 0.075 * prayBlend;
+      }
+      // Pew velvet kneelers
+      const ax = Math.abs(x);
+      if (ax >= 1.55 && ax <= 4.65) {
+        for (let i = 0; i < PEW_ROWS.length; i++) {
+          if (Math.abs(z - (PEW_ROWS[i] + 0.72)) <= 0.32) {
+            return 0.095 * prayBlend;
+          }
+        }
+      }
+      return 0;
+    }
+
+    function isSpotOccupiedByPeer(x, z) {
+      for (const entry of remoteAvatars.values()) {
+        const rp = entry.avatar.group.position;
+        if (Math.hypot(rp.x - x, rp.z - z) < 0.62) return true;
+      }
+      return false;
+    }
+
+    function findBestPewKneelSpot(fromPos, specificPew = null) {
+      const candidates = [];
+      const pews = specificPew
+        ? [specificPew]
+        : PEW_ROWS.flatMap((z) => [
+            { x: -3.1, z },
+            { x: 3.1, z },
+          ]);
+
+      for (const pew of pews) {
+        // Order seats from aisle-side inward so visitors sit naturally side by side
+        const offsets = pew.x < 0 ? [0.72, 0, -0.72] : [-0.72, 0, 0.72];
+        for (const ox of offsets) {
+          const sx = pew.x + ox;
+          const sz = pew.z + 0.72;
+          const occupied = isSpotOccupiedByPeer(sx, sz);
+          const dist = Math.hypot(fromPos.x - sx, fromPos.z - sz);
+          candidates.push({ x: sx, z: sz, occupied, dist });
+        }
+      }
+      candidates.sort((a, b) => Number(a.occupied) - Number(b.occupied) || a.dist - b.dist);
+      return candidates[0];
+    }
+
+    function goToPewAndPray(specificPew = null) {
+      cancelAutoWalk();
+      const pos = getAvatarPos();
+
+      // Already kneeling and user clicked general Pray button -> stand up cleanly
+      if (isPraying && !specificPew) {
+        setLocalPraying(false);
+        return;
+      }
+      if (isPraying && specificPew) {
+        setLocalPraying(false, true);
+      }
+
+      const spot = findBestPewKneelSpot(pos, specificPew);
+      const dist = Math.hypot(pos.x - spot.x, pos.z - spot.z);
+      const arriveAndPray = () => {
+        if (playerAvatar) playerAvatar.setFacingYaw(Math.PI); // face the High Altar (-Z)
+        setLocalPraying(true, true);
+        showToast('🙏 신자석 무릎받이에 무릎을 꿇고 기도를 시작합니다.');
+      };
+
+      if (dist <= 0.42) {
+        arriveAndPray();
+        return;
+      }
+
+      const waypoints = buildChapelPath(pos.x, pos.z, spot.x, spot.z, spot.z);
+      autoWalk = { waypoints, onArrive: arriveAndPray };
+      if (dist > 0.9) {
+        showToast('🙏 가까운 신자석으로 이동하고 있습니다...');
+      }
+    }
+
+    function togglePray() {
+      goToPewAndPray(null);
     }
 
     function performCandleIgnition() {
@@ -1502,9 +1898,9 @@
         showToast('🕯️ 봉헌대에 18개의 촛불이 모두 환하게 켜져 있습니다.');
         return;
       }
-      if (pendingCandleTimeout) clearTimeout(pendingCandleTimeout);
-      pendingCandleTimeout = setTimeout(() => {
-        pendingCandleTimeout = null;
+      if (pendingActionTimeout) clearTimeout(pendingActionTimeout);
+      pendingActionTimeout = setTimeout(() => {
+        pendingActionTimeout = null;
         const lit = addCandle();
         if (lit) {
           spawnCandleSparks(lit.cx, lit.cy, lit.cz);
@@ -1514,22 +1910,8 @@
       }, 420);
     }
 
-    function togglePray() {
-      cancelAutoWalk();
-      isPraying = !isPraying;
-      if (playerAvatar) playerAvatar.setPraying(isPraying);
-      document.getElementById('btn-pray').classList.toggle('active', isPraying);
-      renderRoomParticipants();
-      mp.sendState(getLocalSyncPayload(false), true);
-      showToast(isPraying ? '무릎을 꿇고 기도를 시작합니다.' : '자리에서 일어났습니다.');
-    }
-
     function lightCandle() {
-      if (isPraying) {
-        isPraying = false;
-        if (playerAvatar) playerAvatar.setPraying(false);
-        document.getElementById('btn-pray').classList.remove('active');
-      }
+      if (isPraying) setLocalPraying(false, true);
       cancelAutoWalk();
 
       const pos = getAvatarPos();
@@ -1543,33 +1925,138 @@
         return;
       }
 
-      // Build clean pew-avoiding path: enter center aisle if in pew rows -> walk down carpet -> step over to candle stand
-      const waypoints = [];
-      if (pos.z > -7.7) {
-        if (Math.abs(pos.x) > 1.15) {
-          waypoints.push({ x: 0, z: pos.z });
-        }
-        waypoints.push({ x: 0, z: standSpotZ });
-      }
-      waypoints.push({ x: standSpotX, z: standSpotZ });
-
-      autoWalk = {
-        waypoints,
-        onArrive: performCandleIgnition,
-      };
+      const waypoints = buildChapelPath(pos.x, pos.z, standSpotX, standSpotZ, standSpotZ);
+      autoWalk = { waypoints, onArrive: performCandleIgnition };
       if (distToStand > 1.0) {
         showToast('🕯️ 촛불 봉헌대로 이동하고 있습니다...');
       }
     }
 
-    // Allow directly clicking/tapping the 3D votive candle stand to walk over and light a candle
+    function performHolyWaterSignOfCross(font) {
+      if (playerAvatar) {
+        playerAvatar.setFacingYaw(font.faceYaw);
+        playerAvatar.triggerHolyWaterDip();
+      }
+      spawnHolyWaterRipple(font.x, font.z);
+      mp.sendState(getLocalSyncPayload(false), true);
+      mp.sendEvent('holyWater', String(font.idx));
+      showToast('💧 입구 성수를 찍고 성호경을 바칩니다...');
+
+      if (pendingActionTimeout) clearTimeout(pendingActionTimeout);
+      pendingActionTimeout = setTimeout(() => {
+        pendingActionTimeout = null;
+        if (playerAvatar) {
+          playerAvatar.setFacingYaw(Math.PI); // turn reverently toward the Altar
+          playerAvatar.triggerSignOfCross();
+        }
+        mp.sendState(getLocalSyncPayload(false), true);
+        mp.sendEvent('signCross');
+        showToast('✝️ 성부와 성자와 성령의 이름으로 아멘.');
+      }, 640);
+    }
+
+    function goToHolyWaterFont(fontIdx = null) {
+      if (isPraying) setLocalPraying(false, true);
+      cancelAutoWalk();
+      const pos = getAvatarPos();
+
+      let font;
+      if (fontIdx === 0 || fontIdx === 1) {
+        font = HOLY_WATER_FONTS[fontIdx];
+      } else {
+        const d0 = Math.hypot(pos.x - HOLY_WATER_FONTS[0].standX, pos.z - HOLY_WATER_FONTS[0].standZ);
+        const d1 = Math.hypot(pos.x - HOLY_WATER_FONTS[1].standX, pos.z - HOLY_WATER_FONTS[1].standZ);
+        font = d0 <= d1 ? HOLY_WATER_FONTS[0] : HOLY_WATER_FONTS[1];
+      }
+
+      const dist = Math.hypot(pos.x - font.standX, pos.z - font.standZ);
+      if (dist <= 0.48) {
+        performHolyWaterSignOfCross(font);
+        return;
+      }
+
+      const waypoints = buildChapelPath(pos.x, pos.z, font.standX, font.standZ, font.standZ);
+      autoWalk = { waypoints, onArrive: () => performHolyWaterSignOfCross(font) };
+      if (dist > 0.9) {
+        showToast('💧 입구 성수반으로 이동하고 있습니다...');
+      }
+    }
+
+    function doSignOfCross() {
+      const pos = getAvatarPos();
+      // Near chapel entrance (and not kneeling in a pew): walk over to dip hand in holy water font first!
+      if (!isPraying && pos.z >= 7.8) {
+        goToHolyWaterFont(null);
+        return;
+      }
+      cancelAutoWalk();
+      if (playerAvatar) playerAvatar.triggerSignOfCross();
+      mp.sendEvent('signCross');
+      showToast('✝️ 성호경을 바칩니다. (성부와 성자와 성령의 이름으로 아멘)');
+    }
+
+    function openConfessionalAtBooth() {
+      if (playerAvatar) playerAvatar.setFacingYaw(CONFESSIONAL_KNEEL_SPOT.faceYaw);
+      setLocalPraying(true, true);
+      confessModal.classList.add('open');
+      setTimeout(() => confessInput.focus(), 60);
+    }
+
+    function goToConfessional() {
+      cancelAutoWalk();
+      const pos = getAvatarPos();
+      const dist = Math.hypot(pos.x - CONFESSIONAL_KNEEL_SPOT.x, pos.z - CONFESSIONAL_KNEEL_SPOT.z);
+      if (dist <= 0.55) {
+        openConfessionalAtBooth();
+        return;
+      }
+      if (isPraying) setLocalPraying(false, true);
+      const waypoints = buildChapelPath(
+        pos.x,
+        pos.z,
+        CONFESSIONAL_KNEEL_SPOT.x,
+        CONFESSIONAL_KNEEL_SPOT.z,
+        2.0
+      );
+      autoWalk = { waypoints, onArrive: openConfessionalAtBooth };
+      showToast('🚪 좌측 고해성사실로 이동하고 있습니다...');
+    }
+
+    // Unified 3D Sacred Object Direct Click/Tap & Hover Cursor
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
+    const interactiveRoots = [candleStandGroup, holyWaterGroup, confessional, pewsGroup];
+
+    function findInteractiveTarget(obj) {
+      let cur = obj;
+      while (cur) {
+        if (cur.userData && cur.userData.interactive) return cur.userData;
+        cur = cur.parent;
+      }
+      return null;
+    }
+
     let downClientX = 0;
     let downClientY = 0;
+    let lastHoverCheck = 0;
     renderer.domElement.addEventListener('pointerdown', (e) => {
       downClientX = e.clientX;
       downClientY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const now = performance.now();
+      if (now - lastHoverCheck < 90) return;
+      lastHoverCheck = now;
+      if (document.querySelector('.modal-backdrop.open')) {
+        renderer.domElement.style.cursor = '';
+        return;
+      }
+      pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveRoots, true);
+      renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : '';
     });
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - downClientX, e.clientY - downClientY) > 7) return;
@@ -1577,22 +2064,20 @@
       pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObject(candleStandGroup, true);
-      if (hits.length > 0) {
+      const hits = raycaster.intersectObjects(interactiveRoots, true);
+      if (hits.length === 0) return;
+      const info = findInteractiveTarget(hits[0].object);
+      if (!info) return;
+      if (info.interactive === 'candle') {
         lightCandle();
+      } else if (info.interactive === 'holywater') {
+        goToHolyWaterFont(info.fontIdx);
+      } else if (info.interactive === 'confessional') {
+        goToConfessional();
+      } else if (info.interactive === 'pew') {
+        goToPewAndPray({ x: info.pewX, z: info.pewZ });
       }
     });
-
-    function doSignOfCross() {
-      if (playerAvatar) playerAvatar.triggerSignOfCross();
-      mp.sendEvent('signCross');
-      const nearFont = getAvatarPos().z >= 9.5;
-      showToast(
-        nearFont
-          ? '✝️ 입구 성수를 찍어 성호경을 바칩니다. (성부와 성자와 성령의 이름으로 아멘)'
-          : '✝️ 성호경을 바칩니다. (성부와 성자와 성령의 이름으로 아멘)'
-      );
-    }
 
     const GREETINGS = [
       '평화를 빕니다 🕊️',
@@ -1618,21 +2103,39 @@
     const confessInput = document.getElementById('confess-input');
     const roomInput = document.getElementById('room-input');
 
-    document.getElementById('btn-peace').onclick = () => peaceModal.classList.add('open');
+    document.getElementById('btn-peace').onclick = () => {
+      peaceModalOpen = true;
+      if (playerAvatar) {
+        playerAvatar.setFacingYaw(Math.PI); // face the Rose Window & High Altar
+        playerAvatar.setStandingPrayer(true);
+      }
+      peaceModal.classList.add('open');
+    };
     document.getElementById('btn-peace-close').onclick = () => {
+      peaceModalOpen = false;
+      peaceGlowTimer = 4.8;
       peaceModal.classList.remove('open');
+      if (playerAvatar) {
+        playerAvatar.setStandingPrayer(false);
+        playerAvatar.showSpeechBubble('🕊️ 주님의 평화를 빕니다');
+      }
+      mp.sendEvent('peaceGlow');
       showToast('🕊️ 주님의 평화가 함께하시길 빕니다. 아멘.');
     };
 
     document.getElementById('btn-confess').onclick = () => {
-      confessModal.classList.add('open');
-      setTimeout(() => confessInput.focus(), 50);
+      goToConfessional();
     };
     document.getElementById('btn-confess-close').onclick = () => confessModal.classList.remove('open');
     document.getElementById('btn-confess-submit').onclick = () => {
+      // Privacy strictly guaranteed: clear text locally, NEVER save or transmit
       confessInput.value = '';
       confessModal.classList.remove('open');
-      showToast('✨ 마음의 짐을 주님 앞에 내려놓고 평안을 얻었습니다.');
+      const pos = getAvatarPos();
+      spawnConfessAscension(pos.x - 0.35, pos.z);
+      if (playerAvatar) playerAvatar.showSpeechBubble('✨ 평안이 찾아왔습니다');
+      mp.sendEvent('confessGlow'); // visual light effect only, zero text
+      showToast('✨ 마음의 짐이 빛으로 승천하며 깊은 평안을 얻었습니다.');
     };
 
     document.getElementById('btn-edit-name').onclick = () => {
@@ -1798,10 +2301,13 @@
 
           const prevX = pos.x;
           const prevZ = pos.z;
-          const nextX = THREE.MathUtils.clamp(prevX + dx * 4.2 * moveStrength * dt, -4.5, 4.5);
-          const minZ = Math.abs(nextX) < 1.45 ? -11.5 : -9.9;
-          pos.x = nextX;
-          pos.z = THREE.MathUtils.clamp(prevZ + dz * 4.2 * moveStrength * dt, minZ, 13.5);
+          const resolved = resolveChapelCollision(
+            prevX + dx * 4.2 * moveStrength * dt,
+            prevZ + dz * 4.2 * moveStrength * dt,
+            0.35
+          );
+          pos.x = resolved.x;
+          pos.z = resolved.z;
           if (playerAvatar) {
             playerAvatar.setFacingYaw(Math.atan2(dx, dz));
           }
@@ -1851,8 +2357,9 @@
         }
       }
 
-      // Keep avatar grounded cleanly on top of marble floor, red carpet, and sanctuary steps
-      const targetGroundY = getGroundHeight(pos.x, pos.z);
+      // Keep avatar grounded cleanly on top of marble floor, red carpet, sanctuary steps, and velvet kneelers
+      const localPrayBlend = playerAvatar ? playerAvatar.prayBlend : 0;
+      const targetGroundY = getGroundHeight(pos.x, pos.z) + getKneelPadLift(pos.x, pos.z, localPrayBlend);
       pos.y = THREE.MathUtils.lerp(pos.y, targetGroundY, 1 - Math.exp(-14 * dt));
 
       if (playerAvatar) {
@@ -1876,12 +2383,28 @@
         const dist = Math.hypot(dx, dz);
         rp.x += dx * remoteLerp;
         rp.z += dz * remoteLerp;
-        rp.y = THREE.MathUtils.lerp(rp.y, getGroundHeight(rp.x, rp.z), 1 - Math.exp(-14 * dt));
+        const rGround = getGroundHeight(rp.x, rp.z) + getKneelPadLift(rp.x, rp.z, entry.avatar.prayBlend);
+        rp.y = THREE.MathUtils.lerp(rp.y, rGround, 1 - Math.exp(-14 * dt));
         const remoteMoving = (entry.moving || dist > 0.04) && !entry.avatar.isPraying;
         entry.avatar.update(dt, elapsed, { isMoving: remoteMoving, moveStrength: 1 });
       }
 
-      // Animate candle ignition sparks
+      // Emit gentle rising golden prayer motes around any praying avatar (local + remote)
+      prayerMoteAccum += dt;
+      if (prayerMoteAccum >= 0.22) {
+        prayerMoteAccum = 0;
+        if (playerAvatar && (playerAvatar.prayBlend > 0.5 || playerAvatar.standingPrayBlend > 0.5)) {
+          spawnPrayerMote(pos.x, pos.y, pos.z);
+        }
+        for (const entry of remoteAvatars.values()) {
+          if (entry.avatar.prayBlend > 0.5) {
+            const rp = entry.avatar.group.position;
+            spawnPrayerMote(rp.x, rp.y, rp.z);
+          }
+        }
+      }
+
+      // Animate candle & holy water spark particles
       for (let i = candleSparks.length - 1; i >= 0; i--) {
         const sp = candleSparks[i];
         sp.life += dt;
@@ -1898,6 +2421,84 @@
           sp.mesh.scale.setScalar(1 - t * 0.65);
         }
       }
+
+      // Animate rising golden prayer light motes
+      for (let i = prayerMotes.length - 1; i >= 0; i--) {
+        const m = prayerMotes[i];
+        m.life += dt;
+        if (m.life >= m.maxLife) {
+          scene.remove(m.mesh);
+          m.mesh.material.dispose();
+          prayerMotes.splice(i, 1);
+        } else {
+          const t = m.life / m.maxLife;
+          m.ang += m.angVel * dt;
+          const r = m.rad * (1 + t * 0.28);
+          m.mesh.position.x = m.baseX + Math.cos(m.ang) * r;
+          m.mesh.position.z = m.baseZ + Math.sin(m.ang) * r;
+          m.mesh.position.y += m.vy * dt;
+          const alpha = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+          m.mesh.material.opacity = alpha * 0.85;
+          m.mesh.scale.setScalar(0.65 + alpha * 0.6);
+        }
+      }
+
+      // Animate holy water concentric ripples
+      for (let i = waterRipples.length - 1; i >= 0; i--) {
+        const r = waterRipples[i];
+        if (r.delay > 0) {
+          r.delay -= dt;
+          continue;
+        }
+        r.life += dt;
+        if (r.life >= r.maxLife) {
+          scene.remove(r.mesh);
+          r.mesh.material.dispose();
+          waterRipples.splice(i, 1);
+        } else {
+          const t = r.life / r.maxLife;
+          const ease = 1 - Math.pow(1 - t, 2);
+          r.mesh.scale.setScalar(0.6 + ease * 3.1);
+          r.mesh.material.opacity = (1 - t) * 0.82;
+        }
+      }
+
+      // Animate confessional platinum light particles ascending gracefully to the Rose Window
+      for (let i = confessParticles.length - 1; i >= 0; i--) {
+        const cp = confessParticles[i];
+        if (cp.delay > 0) {
+          cp.delay -= dt;
+          continue;
+        }
+        cp.life += dt;
+        if (cp.life >= cp.maxLife) {
+          scene.remove(cp.mesh);
+          cp.mesh.material.dispose();
+          confessParticles.splice(i, 1);
+        } else {
+          const t = cp.life / cp.maxLife;
+          const ease = t * t * (3 - 2 * t);
+          const arcY = Math.sin(t * Math.PI) * 2.4;
+          const swirl = Math.sin(t * Math.PI) * cp.swirlAmp;
+          const ang = cp.swirlPhase + t * Math.PI * 3.4;
+          cp.mesh.position.x = THREE.MathUtils.lerp(cp.startX, cp.endX, ease) + Math.cos(ang) * swirl;
+          cp.mesh.position.y = THREE.MathUtils.lerp(cp.startY, cp.endY, ease) + arcY;
+          cp.mesh.position.z = THREE.MathUtils.lerp(cp.startZ, cp.endZ, ease) + Math.sin(ang) * swirl * 0.6;
+          const fade = t < 0.14 ? t / 0.14 : t > 0.78 ? (1 - t) / 0.22 : 1;
+          cp.mesh.material.opacity = fade * 0.92;
+          cp.mesh.scale.setScalar(cp.baseScale * (0.65 + fade * 0.55));
+        }
+      }
+
+      // Animate Peace Prayer Rose Window God-Ray radiance boost
+      if (peaceGlowTimer > 0) peaceGlowTimer = Math.max(0, peaceGlowTimer - dt);
+      const targetPeaceGlow = peaceModalOpen || peaceGlowTimer > 0 ? 1 : 0;
+      peaceGlowLevel = THREE.MathUtils.lerp(peaceGlowLevel, targetPeaceGlow, 1 - Math.exp(-2.6 * dt));
+      const rayPulse = 1 + Math.sin(elapsed * 2.2) * 0.08 * peaceGlowLevel;
+      rayMat.opacity = (0.085 + peaceGlowLevel * 0.14) * rayPulse;
+      sideRayMat.opacity = (0.032 + peaceGlowLevel * 0.095) * rayPulse;
+      roseGlowLight.intensity = 1.4 + peaceGlowLevel * 5.8 * rayPulse;
+      altarLight.intensity = 12 + peaceGlowLevel * 4.5;
 
       flames.forEach((f, i) => {
         const s = 1 + Math.sin(elapsed * 12 + i) * 0.15;

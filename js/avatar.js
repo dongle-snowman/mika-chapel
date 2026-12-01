@@ -697,10 +697,13 @@ export class ChapelAvatar {
     // Smooth action state values
     this.isPraying = false;
     this.prayBlend = 0;
+    this.isStandingPrayer = false;
+    this.standingPrayBlend = 0;
     this.standBlend = 1;
     this.signCrossTimer = 0;
     this.signCrossDuration = 4.4;
     this.signCrossAmenShown = false;
+    this.holyWaterDipTimer = 0;
     this.candleTimer = 0;
     this.speechTimer = 0;
     this.speechDuration = 3.6;
@@ -733,6 +736,37 @@ export class ChapelAvatar {
     this.prayerRing.position.y = 0.012;
     this.prayerRing.visible = false;
     this.group.add(this.prayerRing);
+
+    // Golden Cross Gleam (appears cleanly during Sign of the Cross)
+    this.crossGleam = new THREE.Group();
+    const gleamMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const gleamV = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.34, 0.015), gleamMat);
+    const gleamH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.015), gleamMat);
+    gleamH.position.y = 0.055;
+    const gleamHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.22, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    gleamHalo.position.y = 0.03;
+    this.crossGleamMat = gleamMat;
+    this.crossGleamHaloMat = gleamHalo.material;
+    this.crossGleam.add(gleamV, gleamH, gleamHalo);
+    this.crossGleam.position.set(0, 1.05, 0.44);
+    this.crossGleam.visible = false;
+    this.group.add(this.crossGleam);
 
     this.nameSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -1076,6 +1110,14 @@ export class ChapelAvatar {
     this.isPraying = Boolean(praying);
   }
 
+  setStandingPrayer(active) {
+    this.isStandingPrayer = Boolean(active);
+  }
+
+  triggerHolyWaterDip() {
+    this.holyWaterDipTimer = 0.72;
+  }
+
   triggerSignOfCross() {
     this.signCrossTimer = this.signCrossDuration;
     this.signCrossAmenShown = false;
@@ -1149,6 +1191,16 @@ export class ChapelAvatar {
     const targetStand = !isMoving && !this.isPraying ? 1 : 0;
     this.standBlend = THREE.MathUtils.lerp(this.standBlend, targetStand, 1 - Math.exp(-8 * dt));
     if (Math.abs(this.standBlend - targetStand) < 0.002) this.standBlend = targetStand;
+
+    const targetStandPray = this.isStandingPrayer && !this.isPraying && !isMoving ? 1 : 0;
+    this.standingPrayBlend = THREE.MathUtils.lerp(
+      this.standingPrayBlend,
+      targetStandPray,
+      1 - Math.exp(-5.5 * dt)
+    );
+    if (Math.abs(this.standingPrayBlend - targetStandPray) < 0.002) {
+      this.standingPrayBlend = targetStandPray;
+    }
 
     const baseFootLift = 0.02;
     this.modelRoot.position.y = baseFootLift;
@@ -1285,6 +1337,47 @@ export class ChapelAvatar {
       }
     }
 
+    // 4b) Standing clasped-hands prayer (e.g. Peace Prayer while standing)
+    if (this.standingPrayBlend > 0.002 && this.signCrossTimer <= 0 && this.candleTimer <= 0 && this.holyWaterDipTimer <= 0) {
+      const sw = this.standingPrayBlend * this.standingPrayBlend * (3 - 2 * this.standingPrayBlend);
+      const breathe = Math.sin(elapsed * 1.9) * 0.02 * sw;
+      applyLocalEulerOverlay(torsoBone, 0.12 + breathe, 0, 0, sw);
+      applyLocalEulerOverlay(headBone, 0.28 + breathe * 0.8, 0, 0, sw);
+      aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.24, -0.68, 0.69), sw);
+      aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.035, 1.62, 0.64), sw);
+      aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.24, -0.68, 0.69), sw);
+      aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(-0.035, 1.62, 0.64), sw);
+    }
+
+    // 4c) Holy water hand-dip gesture (reaching down-forward into font bowl)
+    if (this.holyWaterDipTimer > 0 && this.signCrossTimer <= 0) {
+      this.holyWaterDipTimer = Math.max(0, this.holyWaterDipTimer - dt);
+      const p = (0.72 - this.holyWaterDipTimer) / 0.72;
+      const w = Math.sin(p * Math.PI);
+      applyLocalEulerOverlay(torsoBone, 0.14, 0, 0, w);
+      applyLocalEulerOverlay(headBone, 0.2, 0, 0, w);
+      aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.16, -0.36, 0.92), w);
+      aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(-0.06, 1.68, 1.05), w);
+    }
+
+    // Animate Golden Cross Gleam during Sign of the Cross
+    if (this.crossGleam) {
+      if (this.signCrossTimer > 0) {
+        const elapsedCross = this.signCrossDuration - this.signCrossTimer;
+        const pTotal = elapsedCross / this.signCrossDuration;
+        const fade = pTotal < 0.12 ? pTotal / 0.12 : pTotal > 0.78 ? (1 - pTotal) / 0.22 : 1;
+        const pulse = 0.85 + Math.sin(elapsed * 8) * 0.15;
+        this.crossGleam.visible = true;
+        this.crossGleam.position.set(0, THREE.MathUtils.lerp(1.06, 0.82, this.prayBlend) + Math.sin(elapsed * 3) * 0.02, 0.44);
+        const s = 0.75 + Math.min(1, pTotal * 2.2) * 0.4;
+        this.crossGleam.scale.setScalar(s);
+        this.crossGleamMat.opacity = Math.max(0, fade * 0.85 * pulse);
+        this.crossGleamHaloMat.opacity = Math.max(0, fade * 0.42 * pulse);
+      } else {
+        this.crossGleam.visible = false;
+      }
+    }
+
     if (this.candleTimer > 0 && this.signCrossTimer <= 0) {
       this.candleTimer = Math.max(0, this.candleTimer - dt);
       const p = (1.25 - this.candleTimer) / 1.25;
@@ -1316,7 +1409,7 @@ export class ChapelAvatar {
       }
     }
 
-    const ringIntensity = Math.max(this.prayBlend, signAmenGlow * 0.85);
+    const ringIntensity = Math.max(this.prayBlend, signAmenGlow * 0.85, this.standingPrayBlend * 0.78);
     if (ringIntensity > 0.02) {
       this.prayerRing.visible = true;
       this.prayerRing.material.opacity = 0.65 * ringIntensity;
