@@ -2,12 +2,34 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+export const HAIR_COLORS = [
+  { id: 'chestnut', label: '밤색', hex: '#6b4228', color: 0x6b4228, browColor: 0x7d5135 },
+  { id: 'espresso', label: '다크브라운', hex: '#3a251c', color: 0x3a251c, browColor: 0x4c3326 },
+  { id: 'honey', label: '허니브라운', hex: '#b07c4b', color: 0xb07c4b, browColor: 0x8f643e },
+  { id: 'wine', label: '로즈와인', hex: '#8a4b52', color: 0x8a4b52, browColor: 0x733e44 },
+  { id: 'black', label: '내추럴블랙', hex: '#232024', color: 0x232024, browColor: 0x353138 },
+  { id: 'ash', label: '소프트애쉬', hex: '#7a757e', color: 0x7a757e, browColor: 0x615d66 },
+];
+
+export const HAIR_CATALOG = [
+  { id: 'hair_f1', group: 'female', label: '가르마 포니테일', desc: '단정한 묶음머리', url: './assets/hair/hair_f1.glb' },
+  { id: 'hair_f2', group: 'female', label: '웨이브 단발', desc: '풍성한 사이드 단발', url: './assets/hair/hair_f2.glb' },
+  { id: 'hair_f3', group: 'female', label: '사이드 롱포니', desc: '앞머리 · 긴 포니테일', url: './assets/hair/hair_f3.glb' },
+  { id: 'hair_f4', group: 'female', label: '내추럴 롱헤어', desc: '풍성한 긴 머리', url: './assets/hair/hair_f4.glb' },
+  { id: 'hair_f5', group: 'female', label: '세련된 보브컷', desc: '산뜻한 미디엄 보브', url: './assets/hair/hair_f5.glb' },
+  { id: 'hair_m1', group: 'male', label: '댄디 가르마', desc: '부드러운 가르마 컷', url: './assets/hair/hair_m1.glb' },
+  { id: 'hair_m2', group: 'male', label: '깔끔한 숏컷', desc: '단정한 짧은 머리', url: './assets/hair/hair_m2.glb' },
+  { id: 'hair_m3', group: 'male', label: '레이어드 미디엄', desc: '감성적인 장발 컷', url: './assets/hair/hair_m3.glb' },
+];
+
 export const CHARACTER_CATALOG = [
   {
     id: 'female_1',
     gender: 'female',
     label: '로즈 데일리',
-    desc: '포니테일 · 로즈 룩',
+    desc: '로즈 블라우스 · 네이비',
+    defaultHairId: 'hair_f1',
+    defaultHairColorId: 'chestnut',
     url: './assets/characters/female_1.glb',
     swatches: ['#e79bb6', '#3d4c66'],
     shoeColor: 0x6b3f35,
@@ -15,8 +37,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
       Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
       Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-      Brows: { color: 0x8a5b3c, roughness: 0.65 },
-      Hair: { color: 0x6b4228, roughness: 0.54 },
       Shirt: { color: 0xe79bb6, roughness: 0.64 },
       Pants: { color: 0x3d4c66, roughness: 0.68 },
       Belt: { color: 0xdab06e, roughness: 0.45, metalness: 0.18 },
@@ -27,7 +47,9 @@ export const CHARACTER_CATALOG = [
     id: 'female_2',
     gender: 'female',
     label: '크림 롱코트',
-    desc: '허니 단발 · 크림 코트',
+    desc: '크림 코트 · 와인 이너',
+    defaultHairId: 'hair_f2',
+    defaultHairColorId: 'honey',
     url: './assets/characters/female_2.glb',
     swatches: ['#eedcc8', '#9b455b'],
     shoeColor: 0x6e4736,
@@ -35,8 +57,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
       Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
       Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-      Brows: { color: 0x8c623d, roughness: 0.65 },
-      Hair: { color: 0xb07c4b, roughness: 0.54 },
       Main: { color: 0xeedcc8, roughness: 0.66 },
       Black: { color: 0x9b455b, roughness: 0.62 },
       Brown: { color: 0x4b3b36, roughness: 0.68 },
@@ -47,7 +67,9 @@ export const CHARACTER_CATALOG = [
     id: 'female_3',
     gender: 'female',
     label: '코코아 투피스',
-    desc: '포니테일 · 단정한 정장',
+    desc: '단정한 코코아 정장',
+    defaultHairId: 'hair_f1',
+    defaultHairColorId: 'espresso',
     url: './assets/characters/female_3.glb',
     swatches: ['#7a5c54', '#d47a92'],
     shoeColor: 0x4a2e26,
@@ -55,8 +77,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
       Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
       Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-      Brows: { color: 0x5c3c2a, roughness: 0.65 },
-      Hair: { color: 0x4a2f21, roughness: 0.54 },
       Black: { color: 0x7a5c54, roughness: 0.64 },
       Shirt: { color: 0xfdf7f2, roughness: 0.56 },
       Details: { color: 0xd47a92, roughness: 0.46 },
@@ -68,7 +88,9 @@ export const CHARACTER_CATALOG = [
     id: 'female_4',
     gender: 'female',
     label: '라벤더 웨이브',
-    desc: '와인 단발 · 라벤더 룩',
+    desc: '파스텔 라벤더 룩',
+    defaultHairId: 'hair_f2',
+    defaultHairColorId: 'wine',
     url: './assets/characters/female_4.glb',
     swatches: ['#c5b0e0', '#494460'],
     shoeColor: 0x5c3b46,
@@ -76,8 +98,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
       Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
       Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-      Brows: { color: 0x733e44, roughness: 0.65 },
-      Hair: { color: 0x8a4b52, roughness: 0.54 },
       Shirt: { color: 0xc5b0e0, roughness: 0.64 },
       Pants: { color: 0x494460, roughness: 0.68 },
       Belt: { color: 0xe0b589, roughness: 0.45, metalness: 0.18 },
@@ -88,7 +108,9 @@ export const CHARACTER_CATALOG = [
     id: 'female_5',
     gender: 'female',
     label: '스카이 스카프',
-    desc: '웨이브 · 스카프 룩',
+    desc: '스카프 · 더블 블라우스',
+    defaultHairId: 'hair_f5',
+    defaultHairColorId: 'espresso',
     url: './assets/characters/female_5.glb',
     swatches: ['#a9cde6', '#c85a72'],
     shoeColor: 0x3f3344,
@@ -96,8 +118,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
       Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
       Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-      Brows: { color: 0x4d342a, roughness: 0.65 },
-      Hair: { color: 0x3a251d, roughness: 0.52 },
       Clothes: { color: 0xa9cde6, roughness: 0.62 },
       Band: { color: 0xc85a72, roughness: 0.48 },
       DarkClothes: { color: 0x2f3b52, roughness: 0.68 },
@@ -109,6 +129,8 @@ export const CHARACTER_CATALOG = [
     gender: 'male',
     label: '클래식 수트',
     desc: '네이비 정장 · 타이',
+    defaultHairId: 'hair_m1',
+    defaultHairColorId: 'espresso',
     url: './assets/characters/male_1.glb',
     swatches: ['#243347', '#9f1239'],
     shoeColor: 0x241c18,
@@ -116,8 +138,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
       Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
       Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
-      Brows: { color: 0x4a3122, roughness: 0.65 },
-      Hair: { color: 0x3b2517, roughness: 0.58 },
       Black: { color: 0x243347, roughness: 0.64 },
       Shirt: { color: 0xf8fafc, roughness: 0.55 },
       Details: { color: 0x9f1239, roughness: 0.45 },
@@ -129,7 +149,9 @@ export const CHARACTER_CATALOG = [
     id: 'male_2',
     gender: 'male',
     label: '카멜 롱코트',
-    desc: '브라운 헤어 · 카멜 코트',
+    desc: '카멜 코트 · 아이보리',
+    defaultHairId: 'hair_m1',
+    defaultHairColorId: 'chestnut',
     url: './assets/characters/male_2.glb',
     swatches: ['#b8936b', '#323b48'],
     shoeColor: 0x3b261a,
@@ -137,8 +159,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
       Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
       Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
-      Brows: { color: 0x523927, roughness: 0.65 },
-      Hair: { color: 0x4d3422, roughness: 0.58 },
       Main: { color: 0xb8936b, roughness: 0.66 },
       Black: { color: 0xf3eee6, roughness: 0.6 },
       Brown: { color: 0x323b48, roughness: 0.68 },
@@ -150,6 +170,8 @@ export const CHARACTER_CATALOG = [
     gender: 'male',
     label: '빈티지 셔츠',
     desc: '서스펜더 · 스카이 셔츠',
+    defaultHairId: 'hair_m2',
+    defaultHairColorId: 'espresso',
     url: './assets/characters/male_3.glb',
     swatches: ['#c4d8eb', '#7c4d32'],
     shoeColor: 0x2f221b,
@@ -157,8 +179,6 @@ export const CHARACTER_CATALOG = [
       Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
       Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
       Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
-      Brows: { color: 0x463022, roughness: 0.65 },
-      Hair: { color: 0x3f2b1f, roughness: 0.58 },
       Shirt: { color: 0xc4d8eb, roughness: 0.58 },
       Detail: { color: 0x7c4d32, roughness: 0.52 },
       Pants: { color: 0x3b424d, roughness: 0.68 },
@@ -169,6 +189,8 @@ export const CHARACTER_CATALOG = [
 ];
 
 const CATALOG_MAP = new Map(CHARACTER_CATALOG.map((c) => [c.id, c]));
+const HAIR_MAP = new Map(HAIR_CATALOG.map((h) => [h.id, h]));
+const HAIR_COLOR_MAP = new Map(HAIR_COLORS.map((c) => [c.id, c]));
 
 export function normalizeCharacterId(characterId, fallbackGender = 'female') {
   if (characterId && CATALOG_MAP.has(characterId)) return characterId;
@@ -179,9 +201,29 @@ export function getCharacterSpec(characterId, fallbackGender = 'female') {
   return CATALOG_MAP.get(normalizeCharacterId(characterId, fallbackGender));
 }
 
-const MODEL_CACHE = {}; // id -> { scene }
-const LOAD_PROMISES = {}; // id -> Promise
-let sharedAnimations = null; // 6 animations loaded once from female_1.glb
+export function normalizeHairId(hairId, characterId = 'female_1', fallbackGender = 'female') {
+  if (hairId && HAIR_MAP.has(hairId)) return hairId;
+  return getCharacterSpec(characterId, fallbackGender).defaultHairId;
+}
+
+export function getHairSpec(hairId, characterId = 'female_1', fallbackGender = 'female') {
+  return HAIR_MAP.get(normalizeHairId(hairId, characterId, fallbackGender));
+}
+
+export function normalizeHairColorId(hairColorId, characterId = 'female_1', fallbackGender = 'female') {
+  if (hairColorId && HAIR_COLOR_MAP.has(hairColorId)) return hairColorId;
+  return getCharacterSpec(characterId, fallbackGender).defaultHairColorId;
+}
+
+export function getHairColorSpec(hairColorId, characterId = 'female_1', fallbackGender = 'female') {
+  return HAIR_COLOR_MAP.get(normalizeHairColorId(hairColorId, characterId, fallbackGender));
+}
+
+const MODEL_CACHE = {}; // outfitId -> { scene }
+const LOAD_PROMISES = {}; // outfitId -> Promise
+const HAIR_CACHE = {}; // hairId -> { scene }
+const HAIR_LOAD_PROMISES = {}; // hairId -> Promise
+let sharedAnimations = null;
 const loader = new GLTFLoader();
 
 // Shared textures & geometries
@@ -215,11 +257,9 @@ function getLaceVeilTexture() {
   c.height = size;
   const ctx = c.getContext('2d');
 
-  // Sheer ivory tulle base
   ctx.fillStyle = 'rgba(255, 252, 246, 0.34)';
   ctx.fillRect(0, 0, size, size);
 
-  // Delicate diagonal tulle mesh
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
   ctx.lineWidth = 1;
   const step = 16;
@@ -234,7 +274,6 @@ function getLaceVeilTexture() {
     ctx.stroke();
   }
 
-  // Floral lace medallions
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
   ctx.fillStyle = 'rgba(255, 255, 255, 0.66)';
   ctx.lineWidth = 1.5;
@@ -257,7 +296,6 @@ function getLaceVeilTexture() {
     }
   }
 
-  // Scalloped lace hem along the bottom edge
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.fillStyle = 'rgba(255, 252, 248, 0.8)';
   ctx.lineWidth = 2.2;
@@ -277,10 +315,6 @@ function getLaceVeilTexture() {
   return tex;
 }
 
-/**
- * Builds a softly draped open-front mantilla chapel veil (미사보) fitted to the exact
- * Head bone inverseBindMatrix frame (hair crown top = y +1.023, hair back z = -0.757).
- */
 function getMantillaVeilGeometry() {
   if (sharedVeilGeo) return sharedVeilGeo;
 
@@ -306,15 +340,15 @@ function getMantillaVeilGeometry() {
         const t = v / 0.36;
         const elev = (1 - t) * (Math.PI * 0.48);
         const c = Math.cos(elev);
-        rx = 0.03 + c * 0.58;
-        rz = 0.03 + c * (0.58 + backWeight * 0.14);
-        y = 0.72 + Math.sin(elev) * 0.34;
+        rx = 0.03 + c * 0.59;
+        rz = 0.03 + c * (0.59 + backWeight * 0.14);
+        y = 0.72 + Math.sin(elev) * 0.35;
       } else {
         const t = (v - 0.36) / 0.64;
         const gentleWave = Math.sin(u * Math.PI * 6) * 0.02 * t * backWeight;
         const drapeCurve = Math.sin(t * Math.PI * 0.65) * (0.04 + backWeight * 0.07);
-        rx = 0.61 + drapeCurve + gentleWave;
-        rz = 0.61 + backWeight * 0.16 + drapeCurve + gentleWave;
+        rx = 0.62 + drapeCurve + gentleWave;
+        rz = 0.62 + backWeight * 0.16 + drapeCurve + gentleWave;
         const dropLength = 0.56 + backWeight * 0.48;
         y = 0.72 - t * dropLength;
       }
@@ -459,27 +493,7 @@ function createShoeMesh(gender, shoeColor) {
   return shoeGroup;
 }
 
-/**
- * Loads a single character GLB on demand (and ensures shared animations from female_1.glb are ready).
- */
-export async function ensureCharacterLoaded(characterId) {
-  const id = normalizeCharacterId(characterId);
-  const loads = [];
-
-  // Always make sure female_1.glb is loaded once for the 6 shared animations
-  if (!sharedAnimations) {
-    loads.push(loadSingleGlb('female_1'));
-  }
-  if (id !== 'female_1' && !MODEL_CACHE[id]) {
-    loads.push(loadSingleGlb(id));
-  }
-  if (loads.length > 0) {
-    await Promise.all(loads);
-  }
-  return MODEL_CACHE[id];
-}
-
-function loadSingleGlb(id) {
+function loadSingleOutfitGlb(id) {
   if (MODEL_CACHE[id]) return Promise.resolve(MODEL_CACHE[id]);
   if (LOAD_PROMISES[id]) return LOAD_PROMISES[id];
 
@@ -504,8 +518,42 @@ function loadSingleGlb(id) {
   return LOAD_PROMISES[id];
 }
 
-export async function preloadCharacterAssets(initialCharacterId = 'female_1') {
-  await ensureCharacterLoaded(initialCharacterId);
+export function ensureHairLoaded(hairId) {
+  const id = normalizeHairId(hairId);
+  if (HAIR_CACHE[id]) return Promise.resolve(HAIR_CACHE[id]);
+  if (HAIR_LOAD_PROMISES[id]) return HAIR_LOAD_PROMISES[id];
+
+  const spec = HAIR_MAP.get(id);
+  HAIR_LOAD_PROMISES[id] = new Promise((resolve, reject) => {
+    loader.load(
+      spec.url,
+      (gltf) => {
+        HAIR_CACHE[id] = { scene: gltf.scene };
+        resolve(HAIR_CACHE[id]);
+      },
+      undefined,
+      (err) => {
+        delete HAIR_LOAD_PROMISES[id];
+        reject(err);
+      }
+    );
+  });
+  return HAIR_LOAD_PROMISES[id];
+}
+
+export async function ensureCharacterLoaded(characterId) {
+  const id = normalizeCharacterId(characterId);
+  const loads = [];
+  if (!sharedAnimations) loads.push(loadSingleOutfitGlb('female_1'));
+  if (id !== 'female_1' && !MODEL_CACHE[id]) loads.push(loadSingleOutfitGlb(id));
+  if (loads.length > 0) await Promise.all(loads);
+  return MODEL_CACHE[id];
+}
+
+export async function preloadCharacterAssets(initialCharacterId = 'female_1', initialHairId = null) {
+  const charId = normalizeCharacterId(initialCharacterId);
+  const hairId = normalizeHairId(initialHairId, charId);
+  await Promise.all([ensureCharacterLoaded(charId), ensureHairLoaded(hairId)]);
   return MODEL_CACHE;
 }
 
@@ -560,10 +608,21 @@ function applyLocalEulerOverlay(bone, rx, ry, rz, weight) {
 }
 
 export class ChapelAvatar {
-  constructor({ characterId, gender = 'female', hasVeil = true, name = 'meekaa', scale = 0.49, isRemote = false } = {}) {
+  constructor({
+    characterId,
+    hairId,
+    hairColorId,
+    gender = 'female',
+    hasVeil = true,
+    name = 'meekaa',
+    scale = 0.49,
+    isRemote = false,
+  } = {}) {
     this.group = new THREE.Group();
     this.characterId = normalizeCharacterId(characterId, gender);
     this.gender = getCharacterSpec(this.characterId).gender;
+    this.hairId = normalizeHairId(hairId, this.characterId, this.gender);
+    this.hairColorId = normalizeHairColorId(hairColorId, this.characterId, this.gender);
     this.hasVeil = hasVeil;
     this.name = name;
     this.modelScale = scale;
@@ -575,7 +634,11 @@ export class ChapelAvatar {
     this.activeClipName = null;
     this.bones = {};
     this.veilMesh = null;
+    this.hairGroup = null;
+    this.hairMaterial = null;
+    this.browsMaterial = null;
     this._loadToken = 0;
+    this._hairToken = 0;
 
     // Smooth action state values
     this.isPraying = false;
@@ -587,7 +650,6 @@ export class ChapelAvatar {
     this.targetYaw = 0;
     this.hasInitYaw = false;
 
-    // Ground contact shadow disc right under the shoes
     this.contactShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.42, 24),
       new THREE.MeshBasicMaterial({
@@ -600,7 +662,6 @@ export class ChapelAvatar {
     this.contactShadow.position.y = 0.008;
     this.group.add(this.contactShadow);
 
-    // Golden floor prayer halo ring
     this.prayerRing = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.54, 36),
       new THREE.MeshBasicMaterial({
@@ -616,7 +677,6 @@ export class ChapelAvatar {
     this.prayerRing.visible = false;
     this.group.add(this.prayerRing);
 
-    // Floating name sprite positioned cleanly above veil
     this.nameSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: createNameTagTexture(this.name, this.isRemote),
@@ -628,7 +688,6 @@ export class ChapelAvatar {
     this.nameSprite.position.set(0, 1.98, 0);
     this.group.add(this.nameSprite);
 
-    // Floating quiet greeting speech bubble
     this.speechSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         transparent: true,
@@ -648,10 +707,64 @@ export class ChapelAvatar {
     return this.bones[name] || this.bones[name.replace(/\./g, '')] || null;
   }
 
+  _mountHairMesh() {
+    const headBone = this.getBone('Head');
+    if (!headBone) return;
+
+    if (this.hairGroup) {
+      headBone.remove(this.hairGroup);
+      this.hairGroup.traverse((o) => {
+        if (o.isMesh && o.material) o.material.dispose();
+      });
+      this.hairGroup = null;
+      this.hairMaterial = null;
+    }
+
+    const cachedHair = HAIR_CACHE[this.hairId];
+    if (!cachedHair) {
+      const token = ++this._hairToken;
+      ensureHairLoaded(this.hairId)
+        .then(() => {
+          if (this._hairToken === token) this._mountHairMesh();
+        })
+        .catch((err) => console.warn(`[ChapelAvatar] Failed to load hair ${this.hairId}:`, err));
+      return;
+    }
+
+    const colorSpec = getHairColorSpec(this.hairColorId, this.characterId, this.gender);
+    const hairClone = cachedHair.scene.clone(true);
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorSpec.color,
+      roughness: 0.55,
+      metalness: 0.04,
+    });
+    hairClone.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.material = mat;
+      }
+    });
+
+    this.hairMaterial = mat;
+    this.hairGroup = hairClone;
+    headBone.add(hairClone);
+    this._syncHairAndBrowColors();
+  }
+
+  _syncHairAndBrowColors() {
+    const colorSpec = getHairColorSpec(this.hairColorId, this.characterId, this.gender);
+    if (this.hairMaterial) {
+      this.hairMaterial.color.setHex(colorSpec.color);
+    }
+    if (this.browsMaterial) {
+      this.browsMaterial.color.setHex(colorSpec.browColor);
+    }
+  }
+
   rebuildModel() {
     const cached = MODEL_CACHE[this.characterId];
     if (!cached || !sharedAnimations) {
-      // Lazy-load on demand if not cached yet
       const token = ++this._loadToken;
       ensureCharacterLoaded(this.characterId)
         .then(() => {
@@ -669,10 +782,14 @@ export class ChapelAvatar {
       this.actions = {};
       this.bones = {};
       this.veilMesh = null;
+      this.hairGroup = null;
+      this.hairMaterial = null;
+      this.browsMaterial = null;
       this.activeClipName = null;
     }
 
     const spec = getCharacterSpec(this.characterId);
+    const colorSpec = getHairColorSpec(this.hairColorId, this.characterId, spec.gender);
     this.gender = spec.gender;
 
     const cloned = SkeletonUtils.clone(cached.scene);
@@ -691,21 +808,27 @@ export class ChapelAvatar {
 
         const srcMat = obj.material;
         const mat = srcMat.clone();
-        const cfg = palette[srcMat.name];
-        if (cfg) {
-          mat.color.setHex(cfg.color);
-          if (cfg.roughness !== undefined) mat.roughness = cfg.roughness;
-          if (cfg.metalness !== undefined) mat.metalness = cfg.metalness;
-          if (cfg.emissive !== undefined) {
-            mat.emissive.setHex(cfg.emissive);
-            mat.emissiveIntensity = cfg.emissiveIntensity ?? 0.08;
+        if (srcMat.name === 'Brows') {
+          mat.color.setHex(colorSpec.browColor);
+          mat.roughness = 0.65;
+          this.browsMaterial = mat;
+        } else {
+          const cfg = palette[srcMat.name];
+          if (cfg) {
+            mat.color.setHex(cfg.color);
+            if (cfg.roughness !== undefined) mat.roughness = cfg.roughness;
+            if (cfg.metalness !== undefined) mat.metalness = cfg.metalness;
+            if (cfg.emissive !== undefined) {
+              mat.emissive.setHex(cfg.emissive);
+              mat.emissiveIntensity = cfg.emissiveIntensity ?? 0.08;
+            }
           }
         }
         obj.material = mat;
       }
     });
 
-    // Attach delicate facial charm & draped lace chapel veil to Head bone
+    // Attach facial charm, modular hair mesh, and draped lace chapel veil to Head bone
     const headBone = this.getBone('Head');
     if (headBone) {
       const blushMat = new THREE.MeshBasicMaterial({
@@ -762,7 +885,7 @@ export class ChapelAvatar {
       }
     }
 
-    // Attach sculpted 3D shoes matching this character's palette
+    // Attach sculpted 3D shoes
     const lowerLegL = this.getBone('LowerLeg.L');
     const lowerLegR = this.getBone('LowerLeg.R');
     if (lowerLegL) {
@@ -776,7 +899,7 @@ export class ChapelAvatar {
       lowerLegR.add(shoeR);
     }
 
-    // Bind shared animations onto this character's identical 23-bone rig
+    // Bind shared 6 animations
     this.mixer = new THREE.AnimationMixer(cloned);
     for (const clip of sharedAnimations) {
       const action = this.mixer.clipAction(clip);
@@ -798,6 +921,7 @@ export class ChapelAvatar {
 
     this.modelRoot = cloned;
     this.group.add(cloned);
+    this._mountHairMesh();
   }
 
   fadeToClip(clipName, fadeDuration = 0.24) {
@@ -812,21 +936,52 @@ export class ChapelAvatar {
     this.activeClipName = clipName;
   }
 
-  async setCharacter(characterId, fallbackGender = 'female') {
-    const nextId = normalizeCharacterId(characterId, fallbackGender);
-    if (this.characterId === nextId && this.modelRoot) return;
+  async setAppearance({ characterId, hairId, hairColorId, gender } = {}) {
+    const nextCharId = characterId !== undefined ? normalizeCharacterId(characterId, gender || this.gender) : this.characterId;
+    const nextGender = getCharacterSpec(nextCharId).gender;
+    const nextHairId = hairId !== undefined ? normalizeHairId(hairId, nextCharId, nextGender) : this.hairId;
+    const nextHairColorId =
+      hairColorId !== undefined ? normalizeHairColorId(hairColorId, nextCharId, nextGender) : this.hairColorId;
+
+    const outfitChanged = nextCharId !== this.characterId || !this.modelRoot;
+    const hairChanged = nextHairId !== this.hairId || !this.hairGroup;
+    const colorChanged = nextHairColorId !== this.hairColorId;
+
+    if (!outfitChanged && !hairChanged && !colorChanged) return;
+
+    const loads = [];
+    if (outfitChanged) loads.push(ensureCharacterLoaded(nextCharId));
+    if (hairChanged) loads.push(ensureHairLoaded(nextHairId));
+
     const token = ++this._loadToken;
-    await ensureCharacterLoaded(nextId);
-    if (this._loadToken === token) {
-      this.characterId = nextId;
-      this.gender = getCharacterSpec(nextId).gender;
+    if (loads.length > 0) await Promise.all(loads);
+    if (this._loadToken !== token) return;
+
+    this.characterId = nextCharId;
+    this.gender = nextGender;
+    this.hairId = nextHairId;
+    this.hairColorId = nextHairColorId;
+
+    if (outfitChanged) {
       this.rebuildModel();
+    } else if (hairChanged) {
+      this._mountHairMesh();
+    } else if (colorChanged) {
+      this._syncHairAndBrowColors();
     }
   }
 
-  setGender(gender) {
-    const targetId = gender === 'male' ? 'male_1' : 'female_1';
-    this.setCharacter(targetId, gender);
+  async setCharacter(characterId, fallbackGender = 'female') {
+    await this.setAppearance({ characterId, gender: fallbackGender });
+  }
+
+  async setHair(hairId) {
+    await this.setAppearance({ hairId });
+  }
+
+  setHairColor(hairColorId) {
+    this.hairColorId = normalizeHairColorId(hairColorId, this.characterId, this.gender);
+    this._syncHairAndBrowColors();
   }
 
   setVeil(hasVeil) {
@@ -1030,6 +1185,7 @@ export class ChapelAvatar {
 
   dispose() {
     this._loadToken++;
+    this._hairToken++;
     if (this.mixer) this.mixer.stopAllAction();
     if (this.nameSprite && this.nameSprite.material.map) {
       this.nameSprite.material.map.dispose();

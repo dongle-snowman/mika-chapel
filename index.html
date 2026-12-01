@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>meekaa의 작은 성당 (meekaa's Chapel)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2286%22>🕯️</text></svg>" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -74,7 +75,7 @@
       position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
       background: rgba(253, 230, 138, 0.94); color: #0f172a; font-weight: 600;
       padding: 8px 18px; border-radius: 999px; font-size: 13px;
-      opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 30;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 50;
       white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
     }
     #joystick-zone {
@@ -129,19 +130,52 @@
     .modal-input:focus { border-color: #fde68a; }
     .modal-btns { display: flex; gap: 8px; justify-content: center; }
 
-    /* Character Selector Modal — non-obscuring drawer so live 3D character stays visible */
+    /* Character Customizer Drawer — non-obscuring live preview (orbit & veil clickable!) */
     #character-modal {
-      background: rgba(6, 8, 16, 0.22); backdrop-filter: none;
+      background: transparent; backdrop-filter: none;
       justify-content: flex-end; align-items: center; padding: 16px;
+      pointer-events: none;
     }
-    .char-modal-card { max-width: 360px; text-align: left; background: rgba(15, 23, 42, 0.9); }
+    .char-modal-card {
+      max-width: 368px; text-align: left; background: rgba(15, 23, 42, 0.92);
+      pointer-events: auto;
+    }
+    .char-modal-card h2 { text-align: center; margin-bottom: 10px; }
+    .char-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+    }
+    .char-tab {
+      padding: 7px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      background: rgba(30, 41, 59, 0.72); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.14); cursor: pointer; font-family: inherit;
+      transition: all 0.18s;
+    }
+    .char-tab.active {
+      background: rgba(253, 230, 138, 0.22); border-color: #fde68a; color: #fde68a;
+    }
+    .char-pane { display: none; }
+    .char-pane.active { display: block; }
+    .char-scroll { max-height: 54vh; overflow-y: auto; padding-right: 2px; margin-bottom: 12px; }
+    .hair-color-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: rgba(30, 41, 59, 0.6); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
+    }
+    .hair-color-btn {
+      width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.45); transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+    .hair-color-btn:hover { transform: scale(1.08); }
+    .hair-color-btn.active {
+      border-color: #fde68a; transform: scale(1.14);
+      box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.5);
+    }
     @media (hover: none) and (pointer: coarse), (max-width: 768px) {
-      #character-modal { align-items: flex-end; justify-content: center; padding: 10px; }
-      .char-modal-card { max-width: 100%; padding: 14px 14px 12px; }
-      .char-scroll { max-height: 38vh; }
+      #character-modal { align-items: flex-end; justify-content: center; padding: 8px; }
+      .char-modal-card { max-width: 100%; padding: 12px 12px 10px; }
+      .char-modal-card h2 { font-size: 15px; margin-bottom: 8px; }
+      .char-scroll { max-height: 27vh; margin-bottom: 10px; }
     }
-    .char-modal-card h2 { text-align: center; }
-    .char-scroll { max-height: 60vh; overflow-y: auto; padding-right: 2px; margin-bottom: 14px; }
     .char-section-title {
       font-size: 12px; font-weight: 600; color: #fde68a; margin: 10px 0 6px;
       display: flex; align-items: center; gap: 5px;
@@ -191,7 +225,7 @@
         border-radius: 18px; padding: 6px; gap: 5px;
       }
       .act-btn { padding: 7px 9px; font-size: 11.5px; }
-      #toast { top: auto; bottom: 142px; font-size: 12px; }
+      #toast { top: 142px; bottom: auto; font-size: 12px; }
     }
   </style>
   <script type="importmap">
@@ -294,15 +328,29 @@
     </div>
   </div>
 
-  <!-- 캐릭터 선택 모달 (여자 5종 · 남자 3종) -->
+  <!-- 캐릭터 꾸미기 드로어 (의상 8종 · 헤어 8종 · 머리색 6종) -->
   <div id="character-modal" class="modal-backdrop">
     <div class="modal-card char-modal-card">
-      <h2>✨ 캐릭터 선택</h2>
+      <h2>✨ 캐릭터 꾸미기</h2>
+      <div class="char-tabs">
+        <button type="button" id="tab-outfit" class="char-tab active">👗 의상 (8종)</button>
+        <button type="button" id="tab-hair" class="char-tab">💇 헤어 · 염색</button>
+      </div>
       <div class="char-scroll">
-        <div class="char-section-title">👩 여자 캐릭터 (5종)</div>
-        <div id="char-grid-female" class="char-grid"></div>
-        <div class="char-section-title">👨 남자 캐릭터 (3종)</div>
-        <div id="char-grid-male" class="char-grid"></div>
+        <div id="pane-outfit" class="char-pane active">
+          <div class="char-section-title">👩 여자 의상 (5종)</div>
+          <div id="char-grid-female" class="char-grid"></div>
+          <div class="char-section-title">👨 남자 의상 (3종)</div>
+          <div id="char-grid-male" class="char-grid"></div>
+        </div>
+        <div id="pane-hair" class="char-pane">
+          <div class="char-section-title">🎨 머리색 (즉시 변경)</div>
+          <div id="hair-color-row" class="hair-color-row"></div>
+          <div class="char-section-title">👩 여성 추천 헤어 (5종)</div>
+          <div id="hair-grid-female" class="char-grid"></div>
+          <div class="char-section-title">👨 남성 추천 헤어 (3종)</div>
+          <div id="hair-grid-male" class="char-grid"></div>
+        </div>
       </div>
       <div class="modal-btns">
         <button type="button" id="btn-char-close" class="act-btn active">확인</button>
@@ -334,8 +382,14 @@
     import { STLLoader } from 'three/addons/loaders/STLLoader.js';
     import {
       CHARACTER_CATALOG,
+      HAIR_CATALOG,
+      HAIR_COLORS,
       getCharacterSpec,
+      getHairSpec,
+      getHairColorSpec,
       normalizeCharacterId,
+      normalizeHairId,
+      normalizeHairColorId,
       preloadCharacterAssets,
       ChapelAvatar,
     } from './js/avatar.js';
@@ -995,6 +1049,8 @@
           PREFS_KEY,
           JSON.stringify({
             characterId: currentCharacterId,
+            hairId: currentHairId,
+            hairColorId: currentHairColorId,
             gender: currentGender,
             hasVeil,
             playerName,
@@ -1007,6 +1063,8 @@
     const savedPrefs = loadPrefs();
     let currentCharacterId = normalizeCharacterId(savedPrefs.characterId, savedPrefs.gender);
     let currentGender = getCharacterSpec(currentCharacterId).gender;
+    let currentHairId = normalizeHairId(savedPrefs.hairId, currentCharacterId, currentGender);
+    let currentHairColorId = normalizeHairColorId(savedPrefs.hairColorId, currentCharacterId, currentGender);
     let hasVeil = savedPrefs.hasVeil !== undefined ? Boolean(savedPrefs.hasVeil) : true;
     let playerName = typeof savedPrefs.playerName === 'string' && savedPrefs.playerName.trim()
       ? savedPrefs.playerName.trim().slice(0, 16)
@@ -1034,6 +1092,8 @@
       return {
         name: playerName,
         characterId: currentCharacterId,
+        hairId: currentHairId,
+        hairColorId: currentHairColorId,
         gender: currentGender,
         hasVeil,
         x: Number(p.x.toFixed(3)),
@@ -1053,8 +1113,14 @@
       }
       btnVeil.style.display = currentGender === 'female' ? 'inline-block' : 'none';
       btnVeil.classList.toggle('active', hasVeil);
-      document.querySelectorAll('.char-card').forEach((card) => {
+      document.querySelectorAll('.char-card[data-char-id]').forEach((card) => {
         card.classList.toggle('active', card.dataset.charId === currentCharacterId);
+      });
+      document.querySelectorAll('.char-card[data-hair-id]').forEach((card) => {
+        card.classList.toggle('active', card.dataset.hairId === currentHairId);
+      });
+      document.querySelectorAll('.hair-color-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.colorId === currentHairColorId);
       });
       renderRoomParticipants();
     }
@@ -1066,10 +1132,15 @@
         const rx = typeof st.x === 'number' ? st.x : 0;
         const rz = typeof st.z === 'number' ? st.z : 10;
         const remoteCharId = normalizeCharacterId(st.characterId, st.gender);
+        const remoteGender = getCharacterSpec(remoteCharId).gender;
+        const remoteHairId = normalizeHairId(st.hairId, remoteCharId, remoteGender);
+        const remoteHairColorId = normalizeHairColorId(st.hairColorId, remoteCharId, remoteGender);
         if (!entry) {
           const av = new ChapelAvatar({
             characterId: remoteCharId,
-            gender: st.gender === 'male' ? 'male' : 'female',
+            hairId: remoteHairId,
+            hairColorId: remoteHairColorId,
+            gender: remoteGender,
             hasVeil: st.hasVeil !== undefined ? Boolean(st.hasVeil) : true,
             name: (st.name || '방문자').slice(0, 16),
             isRemote: true,
@@ -1081,7 +1152,12 @@
           entry = { avatar: av, targetX: rx, targetZ: rz, moving: Boolean(st.moving) };
           remoteAvatars.set(peerId, entry);
         } else {
-          entry.avatar.setCharacter(remoteCharId, st.gender);
+          entry.avatar.setAppearance({
+            characterId: remoteCharId,
+            hairId: remoteHairId,
+            hairColorId: remoteHairColorId,
+            gender: remoteGender,
+          });
           entry.avatar.setVeil(st.hasVeil !== undefined ? Boolean(st.hasVeil) : true);
           entry.avatar.setName((st.name || '방문자').slice(0, 16));
           entry.avatar.setPraying(Boolean(st.isPraying));
@@ -1182,12 +1258,18 @@
     const btnVeil = document.getElementById('btn-veil');
     const characterModal = document.getElementById('character-modal');
 
-    // Populate 5 female + 3 male character cards in #character-modal
+    // Populate Outfit (8) + Hairstyle (8) + Hair Color (6) customizer UI
     function buildCharacterPickerUI() {
       const femaleGrid = document.getElementById('char-grid-female');
       const maleGrid = document.getElementById('char-grid-male');
+      const hairFemaleGrid = document.getElementById('hair-grid-female');
+      const hairMaleGrid = document.getElementById('hair-grid-male');
+      const colorRow = document.getElementById('hair-color-row');
       femaleGrid.innerHTML = '';
       maleGrid.innerHTML = '';
+      hairFemaleGrid.innerHTML = '';
+      hairMaleGrid.innerHTML = '';
+      colorRow.innerHTML = '';
 
       CHARACTER_CATALOG.forEach((spec) => {
         const card = document.createElement('button');
@@ -1219,15 +1301,64 @@
 
         (spec.gender === 'female' ? femaleGrid : maleGrid).appendChild(card);
       });
+
+      HAIR_COLORS.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hair-color-btn';
+        btn.dataset.colorId = c.id;
+        btn.style.background = c.hex;
+        btn.title = c.label;
+        btn.setAttribute('aria-label', c.label);
+        btn.onclick = () => selectHairColor(c.id);
+        colorRow.appendChild(btn);
+      });
+
+      HAIR_CATALOG.forEach((h) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'char-card';
+        card.dataset.hairId = h.id;
+
+        const meta = document.createElement('div');
+        meta.className = 'char-meta';
+        const label = document.createElement('div');
+        label.className = 'char-label';
+        label.textContent = h.label;
+        const desc = document.createElement('div');
+        desc.className = 'char-desc';
+        desc.textContent = h.desc;
+        meta.append(label, desc);
+
+        card.appendChild(meta);
+        card.onclick = () => selectHair(h.id);
+        (h.group === 'female' ? hairFemaleGrid : hairMaleGrid).appendChild(card);
+      });
+
+      const tabOutfit = document.getElementById('tab-outfit');
+      const tabHair = document.getElementById('tab-hair');
+      const paneOutfit = document.getElementById('pane-outfit');
+      const paneHair = document.getElementById('pane-hair');
+      function switchCustomizerTab(tab) {
+        const isOutfit = tab === 'outfit';
+        tabOutfit.classList.toggle('active', isOutfit);
+        tabHair.classList.toggle('active', !isOutfit);
+        paneOutfit.classList.toggle('active', isOutfit);
+        paneHair.classList.toggle('active', !isOutfit);
+      }
+      tabOutfit.onclick = () => switchCustomizerTab('outfit');
+      tabHair.onclick = () => switchCustomizerTab('hair');
     }
     buildCharacterPickerUI();
     syncHeaderUI();
 
-    preloadCharacterAssets(currentCharacterId)
+    preloadCharacterAssets(currentCharacterId, currentHairId)
       .then(() => {
         assetsReady = true;
         playerAvatar = new ChapelAvatar({
           characterId: currentCharacterId,
+          hairId: currentHairId,
+          hairColorId: currentHairColorId,
           gender: currentGender,
           hasVeil,
           name: playerName,
@@ -1248,29 +1379,82 @@
     async function selectCharacter(characterId) {
       const nextId = normalizeCharacterId(characterId);
       const spec = getCharacterSpec(nextId);
-      if (currentCharacterId === nextId && playerAvatar && playerAvatar.characterId === nextId && playerAvatar.modelRoot) {
+      // Keep user's current hair when switching outfits within the same gender; auto-pick matching hair when switching gender
+      const genderChanged = spec.gender !== currentGender;
+      const nextHairId = genderChanged ? spec.defaultHairId : currentHairId;
+      if (
+        currentCharacterId === nextId &&
+        currentHairId === nextHairId &&
+        playerAvatar &&
+        playerAvatar.characterId === nextId &&
+        playerAvatar.modelRoot
+      ) {
         return;
       }
-      showToast(`⏳ '${spec.label}' 캐릭터를 불러오는 중...`);
+      showToast(`⏳ '${spec.label}' 의상을 입는 중...`);
       try {
         if (playerAvatar) {
-          await playerAvatar.setCharacter(nextId, spec.gender);
+          await playerAvatar.setAppearance({
+            characterId: nextId,
+            hairId: nextHairId,
+            hairColorId: currentHairColorId,
+            gender: spec.gender,
+          });
         }
         currentCharacterId = nextId;
         currentGender = spec.gender;
+        currentHairId = nextHairId;
         syncHeaderUI();
         savePrefs();
         mp.sendState(getLocalSyncPayload(false), true);
-        showToast(`✨ '${spec.label}' 캐릭터로 변경했습니다.`);
+        showToast(`👗 '${spec.label}' 의상으로 갈아입었습니다.`);
       } catch (err) {
         console.error('Failed to switch character:', err);
-        showToast('⚠️ 캐릭터를 불러오지 못했습니다. 잠시 후 다시 눌러주세요.');
+        showToast('⚠️ 의상을 불러오지 못했습니다. 잠시 후 다시 눌러주세요.');
       }
+    }
+
+    async function selectHair(hairId) {
+      const nextHairId = normalizeHairId(hairId, currentCharacterId, currentGender);
+      const spec = getHairSpec(nextHairId);
+      if (currentHairId === nextHairId && playerAvatar && playerAvatar.hairId === nextHairId && playerAvatar.hairGroup) {
+        return;
+      }
+      showToast(`⏳ '${spec.label}' 헤어로 바꾸는 중...`);
+      try {
+        if (playerAvatar) {
+          await playerAvatar.setAppearance({
+            hairId: nextHairId,
+            hairColorId: currentHairColorId,
+          });
+        }
+        currentHairId = nextHairId;
+        syncHeaderUI();
+        savePrefs();
+        mp.sendState(getLocalSyncPayload(false), true);
+        showToast(`💇 '${spec.label}' 헤어로 변경했습니다.`);
+      } catch (err) {
+        console.error('Failed to switch hair:', err);
+        showToast('⚠️ 헤어를 불러오지 못했습니다. 잠시 후 다시 눌러주세요.');
+      }
+    }
+
+    function selectHairColor(colorId) {
+      const nextColorId = normalizeHairColorId(colorId, currentCharacterId, currentGender);
+      const spec = getHairColorSpec(nextColorId);
+      currentHairColorId = nextColorId;
+      if (playerAvatar) {
+        playerAvatar.setHairColor(nextColorId);
+      }
+      syncHeaderUI();
+      savePrefs();
+      mp.sendState(getLocalSyncPayload(false), true);
+      showToast(`🎨 머리색을 '${spec.label}'(으)로 바꿨습니다.`);
     }
 
     document.getElementById('btn-character').onclick = () => {
       syncHeaderUI();
-      characterModal.classList.add('open');
+      characterModal.classList.toggle('open');
     };
     document.getElementById('btn-char-close').onclick = () => {
       characterModal.classList.remove('open');
