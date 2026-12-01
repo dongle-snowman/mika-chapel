@@ -2,44 +2,192 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const MODEL_PATHS = {
-  female: './assets/characters/female.glb',
-  male: './assets/characters/male.glb',
-};
+export const CHARACTER_CATALOG = [
+  {
+    id: 'female_1',
+    gender: 'female',
+    label: '로즈 데일리',
+    desc: '포니테일 · 로즈 룩',
+    url: './assets/characters/female_1.glb',
+    swatches: ['#e79bb6', '#3d4c66'],
+    shoeColor: 0x6b3f35,
+    palette: {
+      Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
+      Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Brows: { color: 0x8a5b3c, roughness: 0.65 },
+      Hair: { color: 0x6b4228, roughness: 0.54 },
+      Shirt: { color: 0xe79bb6, roughness: 0.64 },
+      Pants: { color: 0x3d4c66, roughness: 0.68 },
+      Belt: { color: 0xdab06e, roughness: 0.45, metalness: 0.18 },
+      Shoes: { color: 0x6b3f35, roughness: 0.48 },
+    },
+  },
+  {
+    id: 'female_2',
+    gender: 'female',
+    label: '크림 롱코트',
+    desc: '허니 단발 · 크림 코트',
+    url: './assets/characters/female_2.glb',
+    swatches: ['#eedcc8', '#9b455b'],
+    shoeColor: 0x6e4736,
+    palette: {
+      Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
+      Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Brows: { color: 0x8c623d, roughness: 0.65 },
+      Hair: { color: 0xb07c4b, roughness: 0.54 },
+      Main: { color: 0xeedcc8, roughness: 0.66 },
+      Black: { color: 0x9b455b, roughness: 0.62 },
+      Brown: { color: 0x4b3b36, roughness: 0.68 },
+      Shoes: { color: 0x6e4736, roughness: 0.48 },
+    },
+  },
+  {
+    id: 'female_3',
+    gender: 'female',
+    label: '코코아 투피스',
+    desc: '포니테일 · 단정한 정장',
+    url: './assets/characters/female_3.glb',
+    swatches: ['#7a5c54', '#d47a92'],
+    shoeColor: 0x4a2e26,
+    palette: {
+      Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
+      Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Brows: { color: 0x5c3c2a, roughness: 0.65 },
+      Hair: { color: 0x4a2f21, roughness: 0.54 },
+      Black: { color: 0x7a5c54, roughness: 0.64 },
+      Shirt: { color: 0xfdf7f2, roughness: 0.56 },
+      Details: { color: 0xd47a92, roughness: 0.46 },
+      Belt: { color: 0xd4a373, roughness: 0.46, metalness: 0.16 },
+      Shoes: { color: 0x4a2e26, roughness: 0.45 },
+    },
+  },
+  {
+    id: 'female_4',
+    gender: 'female',
+    label: '라벤더 웨이브',
+    desc: '와인 단발 · 라벤더 룩',
+    url: './assets/characters/female_4.glb',
+    swatches: ['#c5b0e0', '#494460'],
+    shoeColor: 0x5c3b46,
+    palette: {
+      Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
+      Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Brows: { color: 0x733e44, roughness: 0.65 },
+      Hair: { color: 0x8a4b52, roughness: 0.54 },
+      Shirt: { color: 0xc5b0e0, roughness: 0.64 },
+      Pants: { color: 0x494460, roughness: 0.68 },
+      Belt: { color: 0xe0b589, roughness: 0.45, metalness: 0.18 },
+      Shoes: { color: 0x5c3b46, roughness: 0.48 },
+    },
+  },
+  {
+    id: 'female_5',
+    gender: 'female',
+    label: '스카이 스카프',
+    desc: '웨이브 · 스카프 룩',
+    url: './assets/characters/female_5.glb',
+    swatches: ['#a9cde6', '#c85a72'],
+    shoeColor: 0x3f3344,
+    palette: {
+      Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
+      Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
+      Brows: { color: 0x4d342a, roughness: 0.65 },
+      Hair: { color: 0x3a251d, roughness: 0.52 },
+      Clothes: { color: 0xa9cde6, roughness: 0.62 },
+      Band: { color: 0xc85a72, roughness: 0.48 },
+      DarkClothes: { color: 0x2f3b52, roughness: 0.68 },
+      Shoes: { color: 0x3f3344, roughness: 0.46 },
+    },
+  },
+  {
+    id: 'male_1',
+    gender: 'male',
+    label: '클래식 수트',
+    desc: '네이비 정장 · 타이',
+    url: './assets/characters/male_1.glb',
+    swatches: ['#243347', '#9f1239'],
+    shoeColor: 0x241c18,
+    palette: {
+      Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
+      Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Brows: { color: 0x4a3122, roughness: 0.65 },
+      Hair: { color: 0x3b2517, roughness: 0.58 },
+      Black: { color: 0x243347, roughness: 0.64 },
+      Shirt: { color: 0xf8fafc, roughness: 0.55 },
+      Details: { color: 0x9f1239, roughness: 0.45 },
+      Belt: { color: 0x5c3a21, roughness: 0.52 },
+      Shoes: { color: 0x241c18, roughness: 0.42 },
+    },
+  },
+  {
+    id: 'male_2',
+    gender: 'male',
+    label: '카멜 롱코트',
+    desc: '브라운 헤어 · 카멜 코트',
+    url: './assets/characters/male_2.glb',
+    swatches: ['#b8936b', '#323b48'],
+    shoeColor: 0x3b261a,
+    palette: {
+      Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
+      Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Brows: { color: 0x523927, roughness: 0.65 },
+      Hair: { color: 0x4d3422, roughness: 0.58 },
+      Main: { color: 0xb8936b, roughness: 0.66 },
+      Black: { color: 0xf3eee6, roughness: 0.6 },
+      Brown: { color: 0x323b48, roughness: 0.68 },
+      Shoes: { color: 0x3b261a, roughness: 0.44 },
+    },
+  },
+  {
+    id: 'male_3',
+    gender: 'male',
+    label: '빈티지 셔츠',
+    desc: '서스펜더 · 스카이 셔츠',
+    url: './assets/characters/male_3.glb',
+    swatches: ['#c4d8eb', '#7c4d32'],
+    shoeColor: 0x2f221b,
+    palette: {
+      Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
+      Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
+      Brows: { color: 0x463022, roughness: 0.65 },
+      Hair: { color: 0x3f2b1f, roughness: 0.58 },
+      Shirt: { color: 0xc4d8eb, roughness: 0.58 },
+      Detail: { color: 0x7c4d32, roughness: 0.52 },
+      Pants: { color: 0x3b424d, roughness: 0.68 },
+      Belt: { color: 0x5c3a21, roughness: 0.52 },
+      Shoes: { color: 0x2f221b, roughness: 0.44 },
+    },
+  },
+];
 
-const MODEL_CACHE = {};
+const CATALOG_MAP = new Map(CHARACTER_CATALOG.map((c) => [c.id, c]));
+
+export function normalizeCharacterId(characterId, fallbackGender = 'female') {
+  if (characterId && CATALOG_MAP.has(characterId)) return characterId;
+  return fallbackGender === 'male' ? 'male_1' : 'female_1';
+}
+
+export function getCharacterSpec(characterId, fallbackGender = 'female') {
+  return CATALOG_MAP.get(normalizeCharacterId(characterId, fallbackGender));
+}
+
+const MODEL_CACHE = {}; // id -> { scene }
+const LOAD_PROMISES = {}; // id -> Promise
+let sharedAnimations = null; // 6 animations loaded once from female_1.glb
 const loader = new GLTFLoader();
 
 // Shared textures & geometries
 let sharedLaceTex = null;
 let sharedVeilGeo = null;
 let sharedShadowTex = null;
-
-const PALETTES = {
-  female: {
-    Skin: { color: 0xffe4cc, roughness: 0.58, emissive: 0x4d2515, emissiveIntensity: 0.08 },
-    Eyes: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-    Face: { color: 0x1e1513, roughness: 0.22, metalness: 0.06 },
-    Brows: { color: 0x8a5b3c, roughness: 0.65 },
-    Hair: { color: 0x6b4228, roughness: 0.54 },
-    Shirt: { color: 0xe79bb6, roughness: 0.64 },
-    Pants: { color: 0x3d4c66, roughness: 0.68 },
-    Belt: { color: 0xdab06e, roughness: 0.45, metalness: 0.18 },
-    Shoes: { color: 0x6b4432, roughness: 0.48 },
-  },
-  male: {
-    Skin: { color: 0xfeddc2, roughness: 0.6, emissive: 0x472312, emissiveIntensity: 0.07 },
-    Eyes: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
-    Face: { color: 0x1c1513, roughness: 0.24, metalness: 0.05 },
-    Brows: { color: 0x4a3122, roughness: 0.65 },
-    Hair: { color: 0x3b2517, roughness: 0.58 },
-    Black: { color: 0x243347, roughness: 0.64 },
-    Shirt: { color: 0xf8fafc, roughness: 0.55 },
-    Details: { color: 0x9f1239, roughness: 0.45 },
-    Belt: { color: 0x5c3a21, roughness: 0.52 },
-    Shoes: { color: 0x241f1d, roughness: 0.42 },
-  },
-};
 
 function getContactShadowTexture() {
   if (sharedShadowTex) return sharedShadowTex;
@@ -142,36 +290,32 @@ function getMantillaVeilGeometry() {
   const uvs = [];
   const indices = [];
 
-  // Open front arc around +Z leaving bangs & face cleanly framed
   const thetaStart = 1.02;
   const thetaEnd = Math.PI * 2 - 1.02;
 
   for (let iv = 0; iv <= vSegs; iv++) {
-    const v = iv / vSegs; // 0 = top crown, 1 = bottom hem
+    const v = iv / vSegs;
 
     for (let iu = 0; iu <= uSegs; iu++) {
       const u = iu / uSegs;
       const theta = thetaStart + u * (thetaEnd - thetaStart);
-      const backWeight = Math.sin(u * Math.PI); // 0 at front edges, 1 at center back
+      const backWeight = Math.sin(u * Math.PI);
 
       let rx, rz, y;
       if (v < 0.36) {
-        // Snug curved crown dome resting gently right on top of the hair (y_top ≈ 1.06)
-        const t = v / 0.36; // 0..1
+        const t = v / 0.36;
         const elev = (1 - t) * (Math.PI * 0.48);
         const c = Math.cos(elev);
         rx = 0.03 + c * 0.58;
         rz = 0.03 + c * (0.58 + backWeight * 0.14);
         y = 0.72 + Math.sin(elev) * 0.34;
       } else {
-        // Soft gravity-draped fall hugging closely over hair & ponytail
-        const t = (v - 0.36) / 0.64; // 0..1
+        const t = (v - 0.36) / 0.64;
         const gentleWave = Math.sin(u * Math.PI * 6) * 0.02 * t * backWeight;
-        // Slight soft drape outward near shoulders, then falling almost vertically
         const drapeCurve = Math.sin(t * Math.PI * 0.65) * (0.04 + backWeight * 0.07);
         rx = 0.61 + drapeCurve + gentleWave;
         rz = 0.61 + backWeight * 0.16 + drapeCurve + gentleWave;
-        const dropLength = 0.56 + backWeight * 0.48; // falls softly behind shoulders
+        const dropLength = 0.56 + backWeight * 0.48;
         y = 0.72 - t * dropLength;
       }
 
@@ -244,7 +388,6 @@ function createSpeechBubbleTexture(text) {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // Small tail pointer
   ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
   ctx.beginPath();
   ctx.moveTo(226, 70);
@@ -264,12 +407,12 @@ function createSpeechBubbleTexture(text) {
   return tex;
 }
 
-function createShoeMesh(gender) {
+function createShoeMesh(gender, shoeColor) {
   const isFemale = gender === 'female';
   const shoeGroup = new THREE.Group();
 
   const upperMat = new THREE.MeshStandardMaterial({
-    color: isFemale ? 0x6b3f35 : 0x241c18,
+    color: shoeColor ?? (isFemale ? 0x6b3f35 : 0x241c18),
     roughness: isFemale ? 0.45 : 0.36,
     metalness: 0.08,
   });
@@ -278,38 +421,30 @@ function createShoeMesh(gender) {
     roughness: 0.72,
   });
 
-  // Rounded cute shoe body (protruding clearly forward along local -Z toward the toe)
-  const bodyGeo = new THREE.SphereGeometry(0.15, 14, 12);
-  const body = new THREE.Mesh(bodyGeo, upperMat);
-  body.scale.set(0.95, 0.58, 1.48); // width ~0.285, height ~0.174, length ~0.444
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), upperMat);
+  body.scale.set(0.95, 0.58, 1.48);
   body.position.set(0, 0.435, -0.135);
   body.castShadow = true;
   body.receiveShadow = true;
   shoeGroup.add(body);
 
-  // Plump rounded toe cap for unmistakable shoe silhouette from front & top views
   const toe = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), upperMat);
   toe.scale.set(0.98, 0.56, 1.05);
   toe.position.set(0, 0.455, -0.255);
   toe.castShadow = true;
   shoeGroup.add(toe);
 
-  // Crisp flat sole underneath (sits cleanly on carpet & marble)
   const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.152, 0.048, 16), soleMat);
   sole.scale.set(0.98, 1, 1.56);
   sole.position.set(0, 0.502, -0.14);
   sole.receiveShadow = true;
   shoeGroup.add(sole);
 
-  // Female Mary-Jane strap + tiny gold buckle accent / Male subtle cuff welt
   if (isFemale) {
-    const strapMat = new THREE.MeshStandardMaterial({
-      color: 0xf7efe4,
-      roughness: 0.5,
-    });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.5 });
     const strap = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 8, 16, Math.PI), strapMat);
     strap.position.set(0, 0.42, -0.105);
-    strap.rotation.x = Math.PI * 0.92; // arches gently over the instep (toward local -Y = up)
+    strap.rotation.x = Math.PI * 0.92;
     shoeGroup.add(strap);
 
     const buckle = new THREE.Mesh(
@@ -320,33 +455,57 @@ function createShoeMesh(gender) {
     shoeGroup.add(buckle);
   }
 
-  // Match LowerLeg bone pitch (~0.10 rad) so sole sits level with the ground
   shoeGroup.rotation.x = 0.09;
   return shoeGroup;
 }
 
-export async function preloadCharacterAssets() {
-  const entries = Object.entries(MODEL_PATHS);
-  await Promise.all(
-    entries.map(
-      ([key, url]) =>
-        new Promise((resolve, reject) => {
-          if (MODEL_CACHE[key]) {
-            resolve(MODEL_CACHE[key]);
-            return;
-          }
-          loader.load(
-            url,
-            (gltf) => {
-              MODEL_CACHE[key] = { scene: gltf.scene, animations: gltf.animations };
-              resolve(MODEL_CACHE[key]);
-            },
-            undefined,
-            (err) => reject(err)
-          );
-        })
-    )
-  );
+/**
+ * Loads a single character GLB on demand (and ensures shared animations from female_1.glb are ready).
+ */
+export async function ensureCharacterLoaded(characterId) {
+  const id = normalizeCharacterId(characterId);
+  const loads = [];
+
+  // Always make sure female_1.glb is loaded once for the 6 shared animations
+  if (!sharedAnimations) {
+    loads.push(loadSingleGlb('female_1'));
+  }
+  if (id !== 'female_1' && !MODEL_CACHE[id]) {
+    loads.push(loadSingleGlb(id));
+  }
+  if (loads.length > 0) {
+    await Promise.all(loads);
+  }
+  return MODEL_CACHE[id];
+}
+
+function loadSingleGlb(id) {
+  if (MODEL_CACHE[id]) return Promise.resolve(MODEL_CACHE[id]);
+  if (LOAD_PROMISES[id]) return LOAD_PROMISES[id];
+
+  const spec = getCharacterSpec(id);
+  LOAD_PROMISES[id] = new Promise((resolve, reject) => {
+    loader.load(
+      spec.url,
+      (gltf) => {
+        MODEL_CACHE[id] = { scene: gltf.scene };
+        if (gltf.animations && gltf.animations.length > 0 && !sharedAnimations) {
+          sharedAnimations = gltf.animations;
+        }
+        resolve(MODEL_CACHE[id]);
+      },
+      undefined,
+      (err) => {
+        delete LOAD_PROMISES[id];
+        reject(err);
+      }
+    );
+  });
+  return LOAD_PROMISES[id];
+}
+
+export async function preloadCharacterAssets(initialCharacterId = 'female_1') {
+  await ensureCharacterLoaded(initialCharacterId);
   return MODEL_CACHE;
 }
 
@@ -364,34 +523,24 @@ const _qEuler = new THREE.Quaternion();
 const _euler = new THREE.Euler();
 const _upY = new THREE.Vector3(0, 1, 0);
 
-/**
- * Aims a bone (whose natural direction toward its child is local +Y)
- * toward a desired direction expressed in the character root's local space.
- */
 function aimBoneTowardCharDir(bone, charRoot, desiredDirChar, weight) {
   if (!bone || !bone.parent || weight <= 0.001) return;
 
   bone.parent.getWorldQuaternion(_qParent);
   charRoot.getWorldQuaternion(_qChar);
 
-  // Convert desiredDirChar -> world -> bone.parent local space
   _vA.copy(desiredDirChar).normalize().applyQuaternion(_qChar);
   _qParent.invert();
   _vA.applyQuaternion(_qParent).normalize();
 
-  // Current bone local +Y direction in bone.parent space
   _vB.copy(_upY).applyQuaternion(bone.quaternion).normalize();
 
-  // Compute shortest arc delta preserving natural bone twist
   _qDelta.setFromUnitVectors(_vB, _vA);
   _qLocalTarget.copy(_qDelta).multiply(bone.quaternion).normalize();
   bone.quaternion.slerp(_qLocalTarget, weight);
   bone.updateMatrixWorld(true);
 }
 
-/**
- * Aims a bone so its +Y axis points from the bone's current position toward a target point in charRoot local space.
- */
 function aimBoneTowardCharPoint(bone, charRoot, targetPointChar, weight) {
   if (!bone || weight <= 0.001) return;
   bone.getWorldPosition(_vC);
@@ -411,9 +560,10 @@ function applyLocalEulerOverlay(bone, rx, ry, rz, weight) {
 }
 
 export class ChapelAvatar {
-  constructor({ gender = 'female', hasVeil = true, name = 'meekaa', scale = 0.49, isRemote = false } = {}) {
+  constructor({ characterId, gender = 'female', hasVeil = true, name = 'meekaa', scale = 0.49, isRemote = false } = {}) {
     this.group = new THREE.Group();
-    this.gender = gender;
+    this.characterId = normalizeCharacterId(characterId, gender);
+    this.gender = getCharacterSpec(this.characterId).gender;
     this.hasVeil = hasVeil;
     this.name = name;
     this.modelScale = scale;
@@ -425,12 +575,13 @@ export class ChapelAvatar {
     this.activeClipName = null;
     this.bones = {};
     this.veilMesh = null;
+    this._loadToken = 0;
 
     // Smooth action state values
     this.isPraying = false;
-    this.prayBlend = 0; // 0..1 smooth kneeling + clasped hands transition
-    this.signCrossTimer = 0; // counts down from 2.2s
-    this.candleTimer = 0; // counts down from 1.25s
+    this.prayBlend = 0;
+    this.signCrossTimer = 0;
+    this.candleTimer = 0;
     this.speechTimer = 0;
     this.speechDuration = 3.6;
     this.targetYaw = 0;
@@ -493,15 +644,23 @@ export class ChapelAvatar {
     this.rebuildModel();
   }
 
-  /**
-   * Resolves bone names regardless of whether Three.js GLTFLoader stripped dots
-   * (e.g. 'UpperArm.R' -> 'UpperArmR').
-   */
   getBone(name) {
     return this.bones[name] || this.bones[name.replace(/\./g, '')] || null;
   }
 
   rebuildModel() {
+    const cached = MODEL_CACHE[this.characterId];
+    if (!cached || !sharedAnimations) {
+      // Lazy-load on demand if not cached yet
+      const token = ++this._loadToken;
+      ensureCharacterLoaded(this.characterId)
+        .then(() => {
+          if (this._loadToken === token) this.rebuildModel();
+        })
+        .catch((err) => console.warn(`[ChapelAvatar] Failed to load ${this.characterId}:`, err));
+      return;
+    }
+
     if (this.modelRoot) {
       if (this.mixer) this.mixer.stopAllAction();
       this.group.remove(this.modelRoot);
@@ -513,18 +672,14 @@ export class ChapelAvatar {
       this.activeClipName = null;
     }
 
-    const cached = MODEL_CACHE[this.gender];
-    if (!cached) {
-      console.warn(`[ChapelAvatar] Model not preloaded for gender="${this.gender}"`);
-      return;
-    }
+    const spec = getCharacterSpec(this.characterId);
+    this.gender = spec.gender;
 
     const cloned = SkeletonUtils.clone(cached.scene);
     cloned.scale.setScalar(this.modelScale);
-    cloned.position.y = 0.032; // keep sculpted shoe soles cleanly above ground/carpet surface
+    cloned.position.y = 0.032;
 
-    // Retouch materials & gather bone references
-    const palette = PALETTES[this.gender] || PALETTES.female;
+    const palette = spec.palette;
     cloned.traverse((obj) => {
       if (obj.isBone) {
         this.bones[obj.name] = obj;
@@ -550,12 +705,9 @@ export class ChapelAvatar {
       }
     });
 
-    // Attach delicate facial charm (rosy blush, bright eye catchlights, gentle smile) & lace veil to Head bone
-    // Coordinates derived directly from Head inverseBindMatrix:
-    //   Eyes center: (±0.244, +0.413, +0.498), Cheeks: (±0.29, +0.213, +0.481), Smile: (0, +0.173, +0.501)
+    // Attach delicate facial charm & draped lace chapel veil to Head bone
     const headBone = this.getBone('Head');
     if (headBone) {
-      // Soft rosy oval blush cheeks
       const blushMat = new THREE.MeshBasicMaterial({
         color: 0xfb7185,
         transparent: true,
@@ -571,7 +723,6 @@ export class ChapelAvatar {
         headBone.add(blush);
       });
 
-      // Twin lively white eye catchlight sparkles
       const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const bigSparkle = new THREE.SphereGeometry(0.025, 8, 8);
       const smallSparkle = new THREE.SphereGeometry(0.013, 6, 6);
@@ -585,17 +736,15 @@ export class ChapelAvatar {
         headBone.add(dot1, dot2);
       });
 
-      // Delicate warm gentle smile
       const smileGeo = new THREE.TorusGeometry(0.072, 0.011, 6, 14, Math.PI * 0.75);
       const smileMat = new THREE.MeshBasicMaterial({
         color: this.gender === 'female' ? 0xc06c78 : 0x7c4f44,
       });
       const smile = new THREE.Mesh(smileGeo, smileMat);
       smile.position.set(0, 0.215, 0.502);
-      smile.rotation.z = Math.PI * 1.125; // curve downward like a gentle U smile
+      smile.rotation.z = Math.PI * 1.125;
       headBone.add(smile);
 
-      // Softly draped lace chapel veil (미사보) for female avatar
       if (this.gender === 'female') {
         const veilMat = new THREE.MeshStandardMaterial({
           map: getLaceVeilTexture(),
@@ -613,23 +762,23 @@ export class ChapelAvatar {
       }
     }
 
-    // Attach sculpted 3D shoes directly onto LowerLeg.L & LowerLeg.R so they stride & kneel naturally
+    // Attach sculpted 3D shoes matching this character's palette
     const lowerLegL = this.getBone('LowerLeg.L');
     const lowerLegR = this.getBone('LowerLeg.R');
     if (lowerLegL) {
-      const shoeL = createShoeMesh(this.gender);
+      const shoeL = createShoeMesh(this.gender, spec.shoeColor);
       shoeL.position.x = -0.008;
       lowerLegL.add(shoeL);
     }
     if (lowerLegR) {
-      const shoeR = createShoeMesh(this.gender);
+      const shoeR = createShoeMesh(this.gender, spec.shoeColor);
       shoeR.position.x = 0.008;
       lowerLegR.add(shoeR);
     }
 
-    // Set up AnimationMixer & clips
+    // Bind shared animations onto this character's identical 23-bone rig
     this.mixer = new THREE.AnimationMixer(cloned);
-    for (const clip of cached.animations) {
+    for (const clip of sharedAnimations) {
       const action = this.mixer.clipAction(clip);
       if (clip.name === 'Idle') {
         action.timeScale = 0.85;
@@ -663,10 +812,21 @@ export class ChapelAvatar {
     this.activeClipName = clipName;
   }
 
+  async setCharacter(characterId, fallbackGender = 'female') {
+    const nextId = normalizeCharacterId(characterId, fallbackGender);
+    if (this.characterId === nextId && this.modelRoot) return;
+    this.characterId = nextId;
+    this.gender = getCharacterSpec(nextId).gender;
+    const token = ++this._loadToken;
+    await ensureCharacterLoaded(nextId);
+    if (this._loadToken === token) {
+      this.rebuildModel();
+    }
+  }
+
   setGender(gender) {
-    if (this.gender === gender) return;
-    this.gender = gender;
-    this.rebuildModel();
+    const targetId = gender === 'male' ? 'male_1' : 'female_1';
+    this.setCharacter(targetId, gender);
   }
 
   setVeil(hasVeil) {
@@ -727,7 +887,6 @@ export class ChapelAvatar {
   update(dt, elapsed, { isMoving = false, moveStrength = 1 } = {}) {
     if (!this.modelRoot || !this.mixer) return;
 
-    // 1. Smooth yaw rotation toward target facing direction
     if (this.hasInitYaw) {
       let diff = this.targetYaw - this.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -735,13 +894,11 @@ export class ChapelAvatar {
       this.group.rotation.y += diff * (1 - Math.exp(-12 * dt));
     }
 
-    // 2. Smoothly blend praying progress (0 = standing, 1 = kneeling in prayer)
     const targetPray = this.isPraying ? 1 : 0;
     const blendRate = this.isPraying ? 4.2 : 5.2;
     this.prayBlend = THREE.MathUtils.lerp(this.prayBlend, targetPray, 1 - Math.exp(-blendRate * dt));
     if (Math.abs(this.prayBlend - targetPray) < 0.002) this.prayBlend = targetPray;
 
-    // 3. Base locomotion animation clip selection
     if (isMoving && !this.isPraying) {
       this.fadeToClip('Walk', 0.2);
       if (this.actions['Walk']) {
@@ -751,7 +908,6 @@ export class ChapelAvatar {
       this.fadeToClip('Idle', 0.28);
     }
 
-    // Advance base skeletal animation
     this.mixer.update(dt);
     this.group.updateMatrixWorld(true);
 
@@ -767,29 +923,24 @@ export class ChapelAvatar {
     const upperLegR = this.getBone('UpperLeg.R');
     const lowerLegR = this.getBone('LowerLeg.R');
 
-    // 4. Smooth procedural kneeling & clasped-hands prayer pose layered on top of Idle
     const baseFootLift = 0.032;
     if (this.prayBlend > 0.002) {
-      const w = this.prayBlend * this.prayBlend * (3 - 2 * this.prayBlend); // smoothstep
+      const w = this.prayBlend * this.prayBlend * (3 - 2 * this.prayBlend);
       this.modelRoot.position.y = THREE.MathUtils.lerp(baseFootLift, -0.095, w);
       if (bodyBone) {
-        // Lower pelvis smoothly so knees rest flush on top of the floor/carpet
         bodyBone.position.y = THREE.MathUtils.lerp(bodyBone.position.y, 0.49, w);
         bodyBone.updateMatrixWorld(true);
       }
 
-      // Kneeling legs: thighs angled straight down, shins folded gracefully backward
       aimBoneTowardCharDir(upperLegL, this.modelRoot, _vD.set(0.05, -0.98, 0.14), w);
       aimBoneTowardCharDir(upperLegR, this.modelRoot, _vD.set(-0.05, -0.98, 0.14), w);
       aimBoneTowardCharDir(lowerLegL, this.modelRoot, _vD.set(0.04, -0.1, -0.99), w);
       aimBoneTowardCharDir(lowerLegR, this.modelRoot, _vD.set(-0.04, -0.1, -0.99), w);
 
-      // Gentle reverent torso & head bow (with subtle calm breathing)
       const breathe = Math.sin(elapsed * 1.9) * 0.025 * w;
       applyLocalEulerOverlay(torsoBone, 0.14 + breathe, 0, 0, w);
       applyLocalEulerOverlay(headBone, 0.34 + breathe * 0.8, 0, 0, w);
 
-      // Two hands clasped neatly together in front of the heart
       aimBoneTowardCharDir(upperArmL, this.modelRoot, _vD.set(0.22, -0.7, 0.68), w);
       aimBoneTowardCharPoint(lowerArmL, this.modelRoot, _vD.set(0.04, 1.36, 0.68), w);
 
@@ -801,27 +952,24 @@ export class ChapelAvatar {
       this.modelRoot.position.y = baseFootLift;
     }
 
-    // Contact shadow subtly expands when kneeling
     const shScale = THREE.MathUtils.lerp(1.0, 1.18, this.prayBlend);
     this.contactShadow.scale.set(shScale, shScale, 1);
 
-    // 5. Smooth procedural Sign of the Cross (성호경: forehead -> chest -> left shoulder -> right shoulder -> clasp)
     if (this.signCrossTimer > 0) {
       this.signCrossTimer = Math.max(0, this.signCrossTimer - dt);
       const total = 2.2;
-      const p = (total - this.signCrossTimer) / total; // 0..1
+      const p = (total - this.signCrossTimer) / total;
 
       const env = p < 0.12 ? p / 0.12 : p > 0.86 ? (1 - p) / 0.14 : 1;
       const w = THREE.MathUtils.clamp(env, 0, 1);
       const yOff = -this.prayBlend * 0.48;
 
-      // Keyframe waypoints in modelRoot space (+X = character left, -X = character right, +Z = front)
       const pts = [
-        [0.0, 2.86 + yOff, 0.68], // Forehead (성부와)
-        [0.0, 1.66 + yOff, 0.68], // Chest (성자와)
-        [0.44, 1.92 + yOff, 0.62], // Left shoulder (성령의)
-        [-0.44, 1.92 + yOff, 0.62], // Right shoulder (이름으로)
-        [0.0, 1.78 + yOff, 0.66], // Center chest (아멘)
+        [0.0, 2.86 + yOff, 0.68],
+        [0.0, 1.66 + yOff, 0.68],
+        [0.44, 1.92 + yOff, 0.62],
+        [-0.44, 1.92 + yOff, 0.62],
+        [0.0, 1.78 + yOff, 0.66],
       ];
       const segF = THREE.MathUtils.clamp(p * (pts.length - 1), 0, pts.length - 1.0001);
       const idx = Math.floor(segF);
@@ -833,14 +981,12 @@ export class ChapelAvatar {
       const ty = THREE.MathUtils.lerp(a[1], b[1], st);
       const tz = THREE.MathUtils.lerp(a[2], b[2], st);
 
-      // Elbow lifts cleanly when reaching forehead and sweeps naturally across shoulders
       const liftY = THREE.MathUtils.clamp((ty - (1.85 + yOff)) * 0.78, -0.45, 0.65);
       aimBoneTowardCharDir(upperArmR, this.modelRoot, _vD.set(-0.34 + tx * 0.28, -0.15 + liftY, 0.88), w);
       aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(tx, ty, tz), w);
       applyLocalEulerOverlay(headBone, 0.12, 0, 0, w * (1 - this.prayBlend * 0.6));
     }
 
-    // 6. Gentle candle-offering reach & slight bow gesture
     if (this.candleTimer > 0 && this.signCrossTimer <= 0) {
       this.candleTimer = Math.max(0, this.candleTimer - dt);
       const p = (1.25 - this.candleTimer) / 1.25;
@@ -853,7 +999,6 @@ export class ChapelAvatar {
       aimBoneTowardCharPoint(lowerArmR, this.modelRoot, _vD.set(-0.08, 1.98 + yOff, 1.08), w);
     }
 
-    // 7. Gentle veil sway + name tag height + prayer halo ring
     if (this.veilMesh && this.veilMesh.visible) {
       const sway = isMoving ? Math.sin(elapsed * 8) * 0.035 : Math.sin(elapsed * 1.6) * 0.01;
       this.veilMesh.rotation.z = sway;
@@ -884,6 +1029,7 @@ export class ChapelAvatar {
   }
 
   dispose() {
+    this._loadToken++;
     if (this.mixer) this.mixer.stopAllAction();
     if (this.nameSprite && this.nameSprite.material.map) {
       this.nameSprite.material.map.dispose();

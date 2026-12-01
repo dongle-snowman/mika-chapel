@@ -129,6 +129,39 @@
     .modal-input:focus { border-color: #fde68a; }
     .modal-btns { display: flex; gap: 8px; justify-content: center; }
 
+    /* Character Selector Modal */
+    .char-modal-card { max-width: 440px; text-align: left; }
+    .char-modal-card h2 { text-align: center; }
+    .char-scroll { max-height: 60vh; overflow-y: auto; padding-right: 2px; margin-bottom: 14px; }
+    .char-section-title {
+      font-size: 12px; font-weight: 600; color: #fde68a; margin: 10px 0 6px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .char-section-title:first-child { margin-top: 2px; }
+    .char-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+    }
+    .char-card {
+      display: flex; align-items: center; gap: 9px; text-align: left;
+      background: rgba(30, 41, 59, 0.78); color: #f1f5f9;
+      border: 1.5px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
+      padding: 9px 10px; cursor: pointer; transition: all 0.18s; font-family: inherit;
+    }
+    .char-card:hover { border-color: rgba(253, 230, 138, 0.55); background: rgba(30, 41, 59, 0.95); }
+    .char-card.active {
+      border-color: #fde68a; background: rgba(253, 230, 138, 0.18);
+      box-shadow: 0 0 0 1px rgba(253, 230, 138, 0.35);
+    }
+    .char-swatches { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
+    .char-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+    }
+    .char-meta { min-width: 0; }
+    .char-label { font-size: 12.5px; font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .char-card.active .char-label { color: #fde68a; }
+    .char-desc { font-size: 10.5px; color: #cbd5e1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     @media (hover: none) and (pointer: coarse), (max-width: 768px) {
       #hud {
         top: 10px; left: 10px; padding: 9px 12px; max-width: 178px;
@@ -178,8 +211,7 @@
   </div>
 
   <div id="top-tools">
-    <button type="button" id="btn-female" class="tool-btn active">👩 여자</button>
-    <button type="button" id="btn-male" class="tool-btn">👨 남자</button>
+    <button type="button" id="btn-character" class="tool-btn active">👤 캐릭터</button>
     <button type="button" id="btn-veil" class="tool-btn active">🤍 미사보</button>
     <button type="button" id="btn-bgm" class="tool-btn">🔇 자비송</button>
   </div>
@@ -253,6 +285,22 @@
     </div>
   </div>
 
+  <!-- 캐릭터 선택 모달 (여자 5종 · 남자 3종) -->
+  <div id="character-modal" class="modal-backdrop">
+    <div class="modal-card char-modal-card">
+      <h2>✨ 캐릭터 선택</h2>
+      <div class="char-scroll">
+        <div class="char-section-title">👩 여자 캐릭터 (5종)</div>
+        <div id="char-grid-female" class="char-grid"></div>
+        <div class="char-section-title">👨 남자 캐릭터 (3종)</div>
+        <div id="char-grid-male" class="char-grid"></div>
+      </div>
+      <div class="modal-btns">
+        <button type="button" id="btn-char-close" class="act-btn active">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 함께 머물기 / 방 초대 모달 -->
   <div id="room-modal" class="modal-backdrop">
     <div class="modal-card">
@@ -275,7 +323,13 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-    import { preloadCharacterAssets, ChapelAvatar } from './js/avatar.js';
+    import {
+      CHARACTER_CATALOG,
+      getCharacterSpec,
+      normalizeCharacterId,
+      preloadCharacterAssets,
+      ChapelAvatar,
+    } from './js/avatar.js';
     import { ChapelMultiplayer, getRoomIdFromUrl, sanitizeRoomId } from './js/multiplayer.js';
 
     const scene = new THREE.Scene();
@@ -931,6 +985,7 @@
         localStorage.setItem(
           PREFS_KEY,
           JSON.stringify({
+            characterId: currentCharacterId,
             gender: currentGender,
             hasVeil,
             playerName,
@@ -941,7 +996,8 @@
     }
 
     const savedPrefs = loadPrefs();
-    let currentGender = savedPrefs.gender === 'male' ? 'male' : 'female';
+    let currentCharacterId = normalizeCharacterId(savedPrefs.characterId, savedPrefs.gender);
+    let currentGender = getCharacterSpec(currentCharacterId).gender;
     let hasVeil = savedPrefs.hasVeil !== undefined ? Boolean(savedPrefs.hasVeil) : true;
     let playerName = typeof savedPrefs.playerName === 'string' && savedPrefs.playerName.trim()
       ? savedPrefs.playerName.trim().slice(0, 16)
@@ -968,6 +1024,7 @@
       const p = getAvatarPos();
       return {
         name: playerName,
+        characterId: currentCharacterId,
         gender: currentGender,
         hasVeil,
         x: Number(p.x.toFixed(3)),
@@ -979,11 +1036,17 @@
     }
 
     function syncHeaderUI() {
+      const spec = getCharacterSpec(currentCharacterId);
       document.getElementById('hud-nickname').textContent = `† ${playerName}`;
-      document.getElementById('btn-female').classList.toggle('active', currentGender === 'female');
-      document.getElementById('btn-male').classList.toggle('active', currentGender === 'male');
+      const btnChar = document.getElementById('btn-character');
+      if (btnChar) {
+        btnChar.textContent = `${spec.gender === 'female' ? '👩' : '👨'} 캐릭터`;
+      }
       btnVeil.style.display = currentGender === 'female' ? 'inline-block' : 'none';
       btnVeil.classList.toggle('active', hasVeil);
+      document.querySelectorAll('.char-card').forEach((card) => {
+        card.classList.toggle('active', card.dataset.charId === currentCharacterId);
+      });
       renderRoomParticipants();
     }
 
@@ -993,8 +1056,10 @@
         let entry = remoteAvatars.get(peerId);
         const rx = typeof st.x === 'number' ? st.x : 0;
         const rz = typeof st.z === 'number' ? st.z : 10;
+        const remoteCharId = normalizeCharacterId(st.characterId, st.gender);
         if (!entry) {
           const av = new ChapelAvatar({
+            characterId: remoteCharId,
             gender: st.gender === 'male' ? 'male' : 'female',
             hasVeil: st.hasVeil !== undefined ? Boolean(st.hasVeil) : true,
             name: (st.name || '방문자').slice(0, 16),
@@ -1007,7 +1072,7 @@
           entry = { avatar: av, targetX: rx, targetZ: rz, moving: Boolean(st.moving) };
           remoteAvatars.set(peerId, entry);
         } else {
-          entry.avatar.setGender(st.gender === 'male' ? 'male' : 'female');
+          entry.avatar.setCharacter(remoteCharId, st.gender);
           entry.avatar.setVeil(st.hasVeil !== undefined ? Boolean(st.hasVeil) : true);
           entry.avatar.setName((st.name || '방문자').slice(0, 16));
           entry.avatar.setPraying(Boolean(st.isPraying));
@@ -1106,12 +1171,54 @@
 
     const keys = {};
     const btnVeil = document.getElementById('btn-veil');
+    const characterModal = document.getElementById('character-modal');
+
+    // Populate 5 female + 3 male character cards in #character-modal
+    function buildCharacterPickerUI() {
+      const femaleGrid = document.getElementById('char-grid-female');
+      const maleGrid = document.getElementById('char-grid-male');
+      femaleGrid.innerHTML = '';
+      maleGrid.innerHTML = '';
+
+      CHARACTER_CATALOG.forEach((spec) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'char-card';
+        card.dataset.charId = spec.id;
+
+        const swatches = document.createElement('div');
+        swatches.className = 'char-swatches';
+        spec.swatches.forEach((hex) => {
+          const dot = document.createElement('span');
+          dot.className = 'char-dot';
+          dot.style.background = hex;
+          swatches.appendChild(dot);
+        });
+
+        const meta = document.createElement('div');
+        meta.className = 'char-meta';
+        const label = document.createElement('div');
+        label.className = 'char-label';
+        label.textContent = spec.label;
+        const desc = document.createElement('div');
+        desc.className = 'char-desc';
+        desc.textContent = spec.desc;
+        meta.append(label, desc);
+
+        card.append(swatches, meta);
+        card.onclick = () => selectCharacter(spec.id);
+
+        (spec.gender === 'female' ? femaleGrid : maleGrid).appendChild(card);
+      });
+    }
+    buildCharacterPickerUI();
     syncHeaderUI();
 
-    preloadCharacterAssets()
+    preloadCharacterAssets(currentCharacterId)
       .then(() => {
         assetsReady = true;
         playerAvatar = new ChapelAvatar({
+          characterId: currentCharacterId,
           gender: currentGender,
           hasVeil,
           name: playerName,
@@ -1129,18 +1236,32 @@
         showToast('캐릭터를 불러오는 중 오류가 발생했습니다.');
       });
 
-    function setGender(gender) {
-      if (currentGender === gender) return;
-      currentGender = gender;
-      if (playerAvatar) playerAvatar.setGender(gender);
+    async function selectCharacter(characterId) {
+      const nextId = normalizeCharacterId(characterId);
+      const spec = getCharacterSpec(nextId);
+      if (currentCharacterId === nextId) return;
+      currentCharacterId = nextId;
+      currentGender = spec.gender;
       syncHeaderUI();
       savePrefs();
+      showToast(`✨ '${spec.label}' 캐릭터로 변경했습니다.`);
+      if (playerAvatar) {
+        try {
+          await playerAvatar.setCharacter(nextId, spec.gender);
+        } catch (err) {
+          console.error('Failed to switch character:', err);
+        }
+      }
       mp.sendState(getLocalSyncPayload(false), true);
-      showToast(gender === 'female' ? '여자 캐릭터로 변경했습니다.' : '남자 캐릭터로 변경했습니다.');
     }
 
-    document.getElementById('btn-female').onclick = () => setGender('female');
-    document.getElementById('btn-male').onclick = () => setGender('male');
+    document.getElementById('btn-character').onclick = () => {
+      syncHeaderUI();
+      characterModal.classList.add('open');
+    };
+    document.getElementById('btn-char-close').onclick = () => {
+      characterModal.classList.remove('open');
+    };
     btnVeil.onclick = () => {
       hasVeil = !hasVeil;
       if (playerAvatar) playerAvatar.setVeil(hasVeil);
