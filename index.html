@@ -1017,7 +1017,7 @@
     bible.rotation.x = 0.25;
     scene.add(lecternBase, lecternTop, bible);
 
-    // Side Shrine Pedestals + SMK CC0 Sculptures (Bruges Madonna & St. Francis)
+    // Right Side Shrine Pedestal + Sculpture (kept), Left Side Cathedral Christmas Tree
     const stlLoader = new STLLoader();
     function loadSculpture(url, x, y, z, targetHeight, rotY = 0) {
       stlLoader.load(url, (geo) => {
@@ -1048,13 +1048,306 @@
       });
     }
 
-    [-4.1, 4.1].forEach((fx) => {
-      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.9, 16), marbleMat);
-      pedestal.position.set(fx, altarY + 0.45, -14.2);
-      scene.add(pedestal);
-    });
-    loadSculpture('./assets/sculptures/saint_statue.stl', -4.1, altarY + 0.9, -14.2, 1.85, 0.25);
+    const rightPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.9, 16), marbleMat);
+    rightPedestal.position.set(4.1, altarY + 0.45, -14.2);
+    scene.add(rightPedestal);
     loadSculpture('./assets/sculptures/risen_christ.stl', 4.1, altarY + 0.9, -14.2, 1.85, -0.25);
+
+    // --- Cathedral Christmas Tree on the Left Side of the Sanctuary ---
+    const christmasFairyLights = [];
+    let christmasStarGroup = null;
+    let christmasTreeGlow = null;
+
+    function createCathedralChristmasTree(x, y, z) {
+      const treeGroup = new THREE.Group();
+      treeGroup.position.set(x, y, z);
+
+      // 1. Velvet Tree Skirt with Gold Trim
+      const skirtMat = new THREE.MeshStandardMaterial({ color: 0x8b1526, roughness: 0.88, metalness: 0.05 });
+      const treeSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.12, 0.045, 32), skirtMat);
+      treeSkirt.position.y = 0.022;
+      treeSkirt.receiveShadow = true;
+      treeGroup.add(treeSkirt);
+
+      const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(1.09, 0.022, 8, 36), goldMat);
+      skirtTrim.rotation.x = Math.PI / 2;
+      skirtTrim.position.y = 0.026;
+      treeGroup.add(skirtTrim);
+
+      // 2. Wooden Planter & Pine Trunk
+      const potMat = new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.72, metalness: 0.08 });
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.38, 16), potMat);
+      pot.position.y = 0.21;
+      pot.castShadow = true;
+      treeGroup.add(pot);
+
+      [0.13, 0.32].forEach((by) => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(by > 0.2 ? 0.285 : 0.255, 0.014, 8, 24), goldMat);
+        band.rotation.x = Math.PI / 2;
+        band.position.y = by;
+        treeGroup.add(band);
+      });
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.125, 0.72, 12),
+        new THREE.MeshStandardMaterial({ color: 0x3b2110, roughness: 0.92 })
+      );
+      trunk.position.y = 0.56;
+      trunk.castShadow = true;
+      treeGroup.add(trunk);
+
+      // Helper: Scalloped organic pine bough cone
+      function makeScallopedCone(radius, height, radialSegs, droopAmp, lobeCount, seedPhase) {
+        const geo = new THREE.ConeGeometry(radius, height, radialSegs, 5, false);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const vz = pos.getZ(i);
+          const r = Math.hypot(vx, vz);
+          if (r > 0.02) {
+            const ang = Math.atan2(vz, vx);
+            // Normalized height from bottom (0) to tip (1)
+            const hNorm = THREE.MathUtils.clamp((vy + height * 0.5) / height, 0, 1);
+            const bottomFactor = Math.pow(1 - hNorm, 1.35);
+            const lobe = Math.cos(ang * lobeCount + seedPhase);
+            const subLobe = Math.sin(ang * (lobeCount * 2) - seedPhase * 1.3);
+            const radScale = 1 + (lobe * 0.11 + subLobe * 0.035) * bottomFactor;
+            const yDrop = (-droopAmp * Math.max(0, lobe) + subLobe * 0.015) * bottomFactor;
+            pos.setXYZ(i, vx * radScale, vy + yDrop, vz * radScale);
+          }
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // 3. Six Overlapping Lush Evergreen Tiers
+      const tiers = [
+        { yBase: 0.54, radius: 1.06, height: 0.96, color: 0x13422c, lobes: 11, rot: 0.0 },
+        { yBase: 0.96, radius: 0.92, height: 0.88, color: 0x185035, lobes: 10, rot: 0.35 },
+        { yBase: 1.36, radius: 0.78, height: 0.82, color: 0x1c5c3d, lobes: 9, rot: 0.72 },
+        { yBase: 1.74, radius: 0.63, height: 0.74, color: 0x185437, lobes: 8, rot: 1.15 },
+        { yBase: 2.1, radius: 0.48, height: 0.66, color: 0x206845, lobes: 7, rot: 1.62 },
+        { yBase: 2.42, radius: 0.32, height: 0.62, color: 0x26744e, lobes: 6, rot: 2.05 },
+      ];
+
+      tiers.forEach((t, idx) => {
+        const mat = new THREE.MeshStandardMaterial({
+          color: t.color,
+          roughness: 0.82,
+          metalness: 0.04,
+        });
+        const geo = makeScallopedCone(t.radius, t.height, 28, 0.075, t.lobes, idx * 0.9);
+        const cone = new THREE.Mesh(geo, mat);
+        cone.position.y = t.yBase + t.height * 0.5;
+        cone.rotation.y = t.rot;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        treeGroup.add(cone);
+      });
+
+      // Helper to approximate outer foliage radius at any local y in [0.58, 2.95]
+      function getTreeRadiusAtY(ly) {
+        const frac = THREE.MathUtils.clamp((ly - 0.56) / 2.44, 0, 1);
+        return THREE.MathUtils.lerp(1.06, 0.08, Math.pow(frac, 0.96));
+      }
+
+      // 4. Shimmering Spiral Gold Tinsel Garland
+      const garlandPts = [];
+      const garlandSteps = 90;
+      const garlandTurns = 4.6;
+      for (let i = 0; i <= garlandSteps; i++) {
+        const u = i / garlandSteps;
+        const ly = THREE.MathUtils.lerp(0.68, 2.74, u);
+        const droop = Math.sin(u * Math.PI * 16) * 0.032;
+        const rad = getTreeRadiusAtY(ly) * 0.94 + 0.035;
+        const ang = u * Math.PI * 2 * garlandTurns + 0.3;
+        garlandPts.push(new THREE.Vector3(Math.cos(ang) * rad, ly + droop, Math.sin(ang) * rad));
+      }
+      const garlandCurve = new THREE.CatmullRomCurve3(garlandPts);
+      const garlandMat = new THREE.MeshStandardMaterial({
+        color: 0xf7d16c,
+        emissive: 0x8a5a10,
+        emissiveIntensity: 0.38,
+        metalness: 0.82,
+        roughness: 0.22,
+      });
+      const garlandMesh = new THREE.Mesh(new THREE.TubeGeometry(garlandCurve, 96, 0.022, 6, false), garlandMat);
+      treeGroup.add(garlandMesh);
+
+      // 5. Glossy Christmas Bauble Ornaments
+      const ornamentGeo = new THREE.SphereGeometry(0.062, 12, 10);
+      const capGeo = new THREE.CylinderGeometry(0.015, 0.018, 0.022, 8);
+      const ornamentMats = [
+        new THREE.MeshStandardMaterial({ color: 0xc81e3a, metalness: 0.55, roughness: 0.18 }), // ruby red
+        new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.78, roughness: 0.16 }), // warm gold
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, metalness: 0.38, roughness: 0.22 }), // pearl champagne
+        new THREE.MeshStandardMaterial({ color: 0xe88b9c, metalness: 0.58, roughness: 0.2 }),  // soft rose gold
+      ];
+      const ornamentRows = [
+        { y: 0.74, count: 9, scale: 1.08, offset: 0.18 },
+        { y: 1.12, count: 8, scale: 1.02, offset: 0.62 },
+        { y: 1.5, count: 7, scale: 0.96, offset: 0.25 },
+        { y: 1.88, count: 6, scale: 0.9, offset: 0.85 },
+        { y: 2.24, count: 5, scale: 0.84, offset: 0.42 },
+        { y: 2.58, count: 4, scale: 0.76, offset: 1.05 },
+      ];
+      let ornIdx = 0;
+      ornamentRows.forEach((row) => {
+        const baseR = getTreeRadiusAtY(row.y);
+        for (let i = 0; i < row.count; i++) {
+          const ang = (i / row.count) * Math.PI * 2 + row.offset;
+          const jitterY = Math.sin(ornIdx * 2.3) * 0.055;
+          const r = baseR * 0.93 + 0.02;
+          const ox = Math.cos(ang) * r;
+          const oy = row.y + jitterY;
+          const oz = Math.sin(ang) * r;
+          const bauble = new THREE.Mesh(ornamentGeo, ornamentMats[ornIdx % ornamentMats.length]);
+          bauble.position.set(ox, oy, oz);
+          bauble.scale.setScalar(row.scale);
+          treeGroup.add(bauble);
+
+          const cap = new THREE.Mesh(capGeo, goldMat);
+          cap.position.set(ox, oy + 0.062 * row.scale, oz);
+          treeGroup.add(cap);
+          ornIdx += 1;
+        }
+      });
+
+      // 6. Twinkling Warm Cathedral Fairy Lights
+      const bulbGeo = new THREE.SphereGeometry(0.032, 8, 8);
+      const bulbPalette = [0xffe799, 0xfff7d6, 0xffbe5c, 0xffd166, 0xffa8a8];
+      const bulbCount = 48;
+      for (let i = 0; i < bulbCount; i++) {
+        const u = (i + 0.5) / bulbCount;
+        const ly = THREE.MathUtils.lerp(0.64, 2.84, u);
+        const ang = u * Math.PI * 2 * 6.2 + (i % 2) * 0.28;
+        const rad = getTreeRadiusAtY(ly) * 0.97 + 0.03;
+        const colorHex = bulbPalette[i % bulbPalette.length];
+        const bulbMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.95,
+        });
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(Math.cos(ang) * rad, ly, Math.sin(ang) * rad);
+        treeGroup.add(bulb);
+        christmasFairyLights.push({
+          mesh: bulb,
+          mat: bulbMat,
+          phase: i * 0.73,
+          speed: 2.2 + (i % 5) * 0.45,
+        });
+      }
+
+      // 7. Radiant 5-Point Golden Bethlehem Star Topper
+      christmasStarGroup = new THREE.Group();
+      christmasStarGroup.position.set(0, 3.16, 0);
+
+      const starFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.24, 8), goldMat);
+      starFinial.position.y = -0.14;
+      christmasStarGroup.add(starFinial);
+
+      const starShape = new THREE.Shape();
+      const outerR = 0.22;
+      const innerR = 0.092;
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / 5 + Math.PI / 2;
+        const sx = Math.cos(a) * r;
+        const sy = Math.sin(a) * r;
+        if (i === 0) starShape.moveTo(sx, sy);
+        else starShape.lineTo(sx, sy);
+      }
+      starShape.closePath();
+      const starGeo = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelThickness: 0.018,
+        bevelSize: 0.014,
+        bevelSegments: 2,
+      });
+      starGeo.center();
+      const starMat = new THREE.MeshStandardMaterial({
+        color: 0xffe066,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.95,
+        metalness: 0.75,
+        roughness: 0.18,
+      });
+      const starMesh = new THREE.Mesh(starGeo, starMat);
+      christmasStarGroup.add(starMesh);
+
+      const haloCanvas = document.createElement('canvas');
+      haloCanvas.width = 128;
+      haloCanvas.height = 128;
+      const hCtx = haloCanvas.getContext('2d');
+      const hGrad = hCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      hGrad.addColorStop(0, 'rgba(255, 248, 200, 0.92)');
+      hGrad.addColorStop(0.35, 'rgba(253, 224, 120, 0.45)');
+      hGrad.addColorStop(0.7, 'rgba(245, 180, 60, 0.12)');
+      hGrad.addColorStop(1, 'rgba(245, 180, 60, 0.0)');
+      hCtx.fillStyle = hGrad;
+      hCtx.fillRect(0, 0, 128, 128);
+      const haloTex = new THREE.CanvasTexture(haloCanvas);
+      haloTex.colorSpace = THREE.SRGBColorSpace;
+      const starHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: haloTex,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      starHalo.scale.set(0.95, 0.95, 1);
+      christmasStarGroup.add(starHalo);
+      treeGroup.add(christmasStarGroup);
+
+      // 8. Wrapped Christmas Gift Boxes under the Tree
+      const gifts = [
+        { x: 0.44, z: 0.62, w: 0.34, h: 0.26, d: 0.3, rot: 0.28, box: 0xb91c1c, ribbon: 0xf5c542 },
+        { x: -0.36, z: 0.68, w: 0.38, h: 0.22, d: 0.34, rot: -0.35, box: 0xfef3c7, ribbon: 0xb91c1c },
+        { x: 0.06, z: 0.76, w: 0.28, h: 0.3, d: 0.26, rot: 0.12, box: 0x166534, ribbon: 0xf7d16c },
+        { x: 0.72, z: 0.22, w: 0.3, h: 0.24, d: 0.28, rot: -0.52, box: 0xf4a8b8, ribbon: 0xfff7ed },
+        { x: -0.7, z: 0.26, w: 0.32, h: 0.28, d: 0.3, rot: 0.48, box: 0xd99b26, ribbon: 0x881337 },
+      ];
+      gifts.forEach((g) => {
+        const gGroup = new THREE.Group();
+        gGroup.position.set(g.x, 0.044 + g.h * 0.5, g.z);
+        gGroup.rotation.y = g.rot;
+
+        const boxMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(g.w, g.h, g.d),
+          new THREE.MeshStandardMaterial({ color: g.box, roughness: 0.55, metalness: 0.08 })
+        );
+        boxMesh.castShadow = true;
+        boxMesh.receiveShadow = true;
+        gGroup.add(boxMesh);
+
+        const ribMat = new THREE.MeshStandardMaterial({ color: g.ribbon, roughness: 0.35, metalness: 0.45 });
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.012, g.h + 0.012, 0.045), ribMat);
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.045, g.h + 0.012, g.d + 0.012), ribMat);
+        gGroup.add(rib1, rib2);
+
+        [-1, 1].forEach((side) => {
+          const bowLoop = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.012, 6, 12), ribMat);
+          bowLoop.position.set(side * 0.032, g.h * 0.5 + 0.028, 0);
+          bowLoop.rotation.z = side * -0.45;
+          gGroup.add(bowLoop);
+        });
+        treeGroup.add(gGroup);
+      });
+
+      // 9. Cozy Localized Warm Christmas Glow
+      christmasTreeGlow = new THREE.PointLight(0xffd07b, 2.6, 8.5, 1.5);
+      christmasTreeGlow.position.set(0.15, 1.75, 0.65);
+      treeGroup.add(christmasTreeGlow);
+
+      scene.add(treeGroup);
+    }
+
+    createCathedralChristmasTree(-4.1, altarY, -14.2);
 
     // Lily Flower Vases beside the High Altar
     [-2.4, 2.4].forEach((fx) => {
@@ -1156,10 +1449,10 @@
     CHAPEL_OBSTACLES.push({ minX: 2.22, maxX: 4.18, minZ: -9.58, maxZ: -8.62 });
     // Confessional Booth (back to curtains; leaves velvet kneeler step accessible)
     CHAPEL_OBSTACLES.push({ minX: -8.35, maxX: -6.88, minZ: 2.22, maxZ: 4.78 });
-    // High Altar, Lectern & Side Shrine Pedestals
+    // High Altar, Lectern, Left Christmas Tree & Right Shrine Pedestal
     CHAPEL_OBSTACLES.push({ minX: -1.85, maxX: 1.85, minZ: -13.95, maxZ: -12.45 });
     CHAPEL_OBSTACLES.push({ minX: -3.18, maxX: -2.42, minZ: -12.35, maxZ: -11.65 });
-    CHAPEL_OBSTACLES.push({ minX: -4.6, maxX: -3.6, minZ: -14.7, maxZ: -13.7 });
+    CHAPEL_OBSTACLES.push({ minX: -5.2, maxX: -3.0, minZ: -15.3, maxZ: -13.1 });
     CHAPEL_OBSTACLES.push({ minX: 3.6, maxX: 4.6, minZ: -14.7, maxZ: -13.7 });
 
     function resolveChapelCollision(nx, nz, radius = 0.35) {
@@ -2957,6 +3250,23 @@
         f.scale.set(s, s * 1.18, s);
       });
       votiveLight.intensity = 1.4 + flames.length * 0.22 + Math.sin(elapsed * 9.5) * 0.18;
+
+      // Gentle twinkle for the Sanctuary Christmas Tree fairy lights & Bethlehem Star
+      for (let i = 0; i < christmasFairyLights.length; i++) {
+        const fl = christmasFairyLights[i];
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * fl.speed + fl.phase);
+        fl.mat.opacity = 0.42 + wave * 0.58;
+        const sc = 0.78 + wave * 0.46;
+        fl.mesh.scale.setScalar(sc);
+      }
+      if (christmasStarGroup) {
+        christmasStarGroup.rotation.y = Math.sin(elapsed * 0.75) * 0.22;
+        const starPulse = 1 + Math.sin(elapsed * 2.4) * 0.05;
+        christmasStarGroup.scale.setScalar(starPulse);
+      }
+      if (christmasTreeGlow) {
+        christmasTreeGlow.intensity = 2.45 + Math.sin(elapsed * 2.8) * 0.35;
+      }
 
       dustPoints.rotation.y = elapsed * 0.015;
       dustPoints.position.y = Math.sin(elapsed * 0.4) * 0.18;
