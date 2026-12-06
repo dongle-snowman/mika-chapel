@@ -1,5 +1,7 @@
 # Large downloaded asset packs & archives (excluded from deployment)
 resources/
+studio/
+avatar-studio.html
 *.zip
 *.nwc
 325*.mp3

@@ -27,9 +27,11 @@ export const CHARACTER_CATALOG = [
     id: 'female_1',
     gender: 'female',
     label: '로즈 데일리',
-    desc: '로즈 블라우스 · 네이비',
-    defaultHairId: 'hair_f1',
-    defaultHairColorId: 'chestnut',
+    desc: '로즈 블라우스 · 플리츠',
+    defaultHairId: 'hair_f4',
+    defaultHairColorId: 'espresso',
+    defaultSkirtStyle: 'pleated',
+    defaultSkirtColorId: 'rose',
     url: './assets/characters/female_1.glb',
     swatches: ['#e79bb6', '#3d4c66'],
     shoeColor: 0x6b3f35,
@@ -50,6 +52,8 @@ export const CHARACTER_CATALOG = [
     desc: '크림 코트 · 와인 이너',
     defaultHairId: 'hair_f2',
     defaultHairColorId: 'honey',
+    defaultSkirtStyle: 'aline',
+    defaultSkirtColorId: 'wine',
     url: './assets/characters/female_2.glb',
     swatches: ['#eedcc8', '#9b455b'],
     shoeColor: 0x6e4736,
@@ -70,6 +74,8 @@ export const CHARACTER_CATALOG = [
     desc: '단정한 코코아 정장',
     defaultHairId: 'hair_f1',
     defaultHairColorId: 'espresso',
+    defaultSkirtStyle: 'aline',
+    defaultSkirtColorId: 'cocoa',
     url: './assets/characters/female_3.glb',
     swatches: ['#7a5c54', '#d47a92'],
     shoeColor: 0x4a2e26,
@@ -90,7 +96,9 @@ export const CHARACTER_CATALOG = [
     label: '라벤더 웨이브',
     desc: '파스텔 라벤더 룩',
     defaultHairId: 'hair_f2',
-    defaultHairColorId: 'wine',
+    defaultHairColorId: 'espresso',
+    defaultSkirtStyle: 'pleated',
+    defaultSkirtColorId: 'cream',
     url: './assets/characters/female_4.glb',
     swatches: ['#c5b0e0', '#494460'],
     shoeColor: 0x5c3b46,
@@ -111,6 +119,8 @@ export const CHARACTER_CATALOG = [
     desc: '스카프 · 더블 블라우스',
     defaultHairId: 'hair_f5',
     defaultHairColorId: 'espresso',
+    defaultSkirtStyle: 'long',
+    defaultSkirtColorId: 'navy',
     url: './assets/characters/female_5.glb',
     swatches: ['#a9cde6', '#c85a72'],
     shoeColor: 0x3f3344,
@@ -249,7 +259,7 @@ function getContactShadowTexture() {
   return tex;
 }
 
-function getLaceVeilTexture() {
+export function getLaceVeilTexture() {
   if (sharedLaceTex) return sharedLaceTex;
   const size = 256;
   const c = document.createElement('canvas');
@@ -315,7 +325,7 @@ function getLaceVeilTexture() {
   return tex;
 }
 
-function getMantillaVeilGeometry() {
+export function getMantillaVeilGeometry() {
   if (sharedVeilGeo) return sharedVeilGeo;
 
   const uSegs = 28;
@@ -439,6 +449,500 @@ function createSpeechBubbleTexture(text) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+export const EYE_COLORS = [
+  { id: 'choco', label: '초코 브라운', top: '#2b1810', mid: '#5c3320', glow: '#b8764c' },
+  { id: 'amber', label: '허니 앰버', top: '#3a2210', mid: '#8c5326', glow: '#e0a960' },
+  { id: 'rose', label: '로즈 브라운', top: '#331922', mid: '#7d3f52', glow: '#d88aa0' },
+  { id: 'navy', label: '딥 네이비', top: '#131d33', mid: '#2b4778', glow: '#7aa5e8' },
+  { id: 'olive', label: '소프트 올리브', top: '#1e2b1d', mid: '#476644', glow: '#98bf8c' },
+];
+
+export const SKIRT_STYLES = [
+  { id: 'pleated', label: '플리츠 스커트' },
+  { id: 'aline', label: 'A라인 원피스' },
+  { id: 'long', label: '로맨틱 롱스커트' },
+  { id: 'none', label: '바지 (치마 없음)' },
+];
+
+export const LEG_STYLES = [
+  { id: 'skin', label: '살구빛 다리' },
+  { id: 'white', label: '화이트 스타킹' },
+  { id: 'black', label: '블랙 스타킹' },
+  { id: 'default', label: '원복 하의' },
+];
+
+export const SKIRT_COLORS = [
+  { id: 'rose', label: '로즈 핑크', hex: '#d989a4', color: 0xd989a4, trim: 0xfde8ef },
+  { id: 'cream', label: '크림 아이보리', hex: '#efe3d2', color: 0xefe3d2, trim: 0xd8c3a5 },
+  { id: 'lavender', label: '라벤더', hex: '#b69fd6', color: 0xb69fd6, trim: 0xefe7fa },
+  { id: 'sky', label: '스카이 블루', hex: '#8fb9db', color: 0x8fb9db, trim: 0xe6f2fc },
+  { id: 'cocoa', label: '코코아 베이지', hex: '#9e7b6b', color: 0x9e7b6b, trim: 0xf2e4dc },
+  { id: 'navy', label: '클래식 네이비', hex: '#344461', color: 0x344461, trim: 0xdab06e },
+  { id: 'wine', label: '와인 버건디', hex: '#8c354c', color: 0x8c354c, trim: 0xf7dce3 },
+];
+
+export function normalizeSkirtStyle(skirtStyle, characterId = 'female_1', fallbackGender = 'female') {
+  const spec = getCharacterSpec(characterId, fallbackGender);
+  if (spec.gender !== 'female') return 'none';
+  if (skirtStyle && SKIRT_STYLES.some((s) => s.id === skirtStyle)) return skirtStyle;
+  return spec.defaultSkirtStyle || 'pleated';
+}
+
+export function normalizeSkirtColorId(skirtColorId, characterId = 'female_1', fallbackGender = 'female') {
+  if (skirtColorId && SKIRT_COLORS.some((c) => c.id === skirtColorId)) return skirtColorId;
+  return getCharacterSpec(characterId, fallbackGender).defaultSkirtColorId || 'rose';
+}
+
+export function normalizeLegStyle(legStyle) {
+  if (legStyle && LEG_STYLES.some((l) => l.id === legStyle)) return legStyle;
+  return 'skin';
+}
+
+// Approved Candidate A production cute-face defaults
+export const DEFAULT_FACE_OPTIONS = {
+  eyeScale: 1.12,
+  eyeAspect: 1.34,
+  eyeSpacing: 1.06,
+  eyeY: -0.1,
+  browY: 0.025,
+  mouthY: -0.06,
+  mouthScale: 1.31,
+  blushOpacity: 0.75,
+  eyeColorId: 'choco',
+  mouthStyle: 'smile',
+  forceClosedEyes: false,
+  faceWidth: 1.0,
+  chinTaper: 0.0,
+  headScale: 1.0,
+};
+
+export const FACE_SHAPE_PRESETS = [
+  { id: 'round', label: '기본 둥근형', faceWidth: 1.0, chinTaper: 0.0, headScale: 1.0 },
+  { id: 'egg', label: '갸름한 계란형', faceWidth: 0.93, chinTaper: 0.48, headScale: 0.98 },
+  { id: 'vline', label: '쁘띠 V라인', faceWidth: 0.85, chinTaper: 0.9, headScale: 0.92 },
+  { id: 'baby', label: '아기 볼살형', faceWidth: 1.04, chinTaper: 0.22, headScale: 1.04 },
+];
+
+function applyFaceShapeTransform(hx, hy, hz, faceWidth, chinTaper) {
+  let x = hx * faceWidth;
+  let y = hy;
+  let z = hz;
+
+  if (chinTaper > 0.001 && hy < 0.46) {
+    const tLow = THREE.MathUtils.clamp((0.46 - hy) / 0.5, 0, 1);
+    const tCurve = tLow * tLow;
+    const frontCenter = THREE.MathUtils.clamp(1 - Math.abs(hx) / 0.46, 0, 1);
+    // Smoothly taper lower jaw inward into a delicate oval / sharp V-line chin (clamped safely against inversion)
+    x *= Math.max(0.24, 1 - chinTaper * 0.42 * tCurve);
+    z *= Math.max(0.45, 1 - chinTaper * 0.24 * tCurve * (1 - 0.55 * frontCenter));
+    if (hz > 0) {
+      y -= chinTaper * 0.036 * tCurve * frontCenter;
+    }
+  }
+  return [x, y, z];
+}
+
+function createCurvedFaceGeometry(faceWidth = 1.0, chinTaper = 0.0) {
+  const uSegs = 28;
+  const vSegs = 18;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  const halfW = 0.43;
+  const yMin = 0.02;
+  const yMax = 0.78;
+  const yMid = (yMin + yMax) * 0.5;
+  const yHalf = (yMax - yMin) * 0.5;
+
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs;
+    const y0 = yMin + v * (yMax - yMin);
+    const yn = (y0 - yMid) / yHalf;
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const x0 = (u - 0.5) * 2 * halfW;
+      const xn = Math.min(1, Math.abs(x0) / 0.39);
+      const z0 = 0.509 - 0.104 * Math.pow(xn, 2.35) - 0.018 * yn * yn;
+      const [sx, sy, sz] = applyFaceShapeTransform(x0, y0, z0, faceWidth, chinTaper);
+      positions.push(sx, sy, sz);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const a = iv * (uSegs + 1) + iu;
+      const b = a + 1;
+      const c = a + (uSegs + 1);
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function updateCurvedFaceGeometryPositions(geo, faceWidth, chinTaper) {
+  const posAttr = geo.attributes.position;
+  const uSegs = 28;
+  const vSegs = 18;
+  const halfW = 0.43;
+  const yMin = 0.02;
+  const yMax = 0.78;
+  const yMid = (yMin + yMax) * 0.5;
+  const yHalf = (yMax - yMin) * 0.5;
+
+  let idx = 0;
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs;
+    const y0 = yMin + v * (yMax - yMin);
+    const yn = (y0 - yMid) / yHalf;
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs;
+      const x0 = (u - 0.5) * 2 * halfW;
+      const xn = Math.min(1, Math.abs(x0) / 0.39);
+      const z0 = 0.509 - 0.104 * Math.pow(xn, 2.35) - 0.018 * yn * yn;
+      const [sx, sy, sz] = applyFaceShapeTransform(x0, y0, z0, faceWidth, chinTaper);
+      posAttr.setXYZ(idx++, sx, sy, sz);
+    }
+  }
+  posAttr.needsUpdate = true;
+  geo.computeVertexNormals();
+}
+
+function drawCuteFaceCanvas(canvas, opts, browHex, eyesClosed = false, isFemale = true) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const eyeSpec = EYE_COLORS.find((e) => e.id === opts.eyeColorId) || EYE_COLORS[0];
+  const eyeScale = opts.eyeScale ?? 1.0;
+  const eyeAspect = THREE.MathUtils.clamp(opts.eyeAspect ?? 1.0, 0.55, 1.65);
+  const aspectSqrt = Math.sqrt(eyeAspect);
+  const spacing = opts.eyeSpacing ?? 1.0;
+  const eyeYOff = (opts.eyeY ?? 0) * H;
+  const browYOff = (opts.browY ?? 0) * H;
+  const blushOp = opts.blushOpacity ?? 0.65;
+  const mouthStyle = opts.mouthStyle || 'smile';
+
+  const cx = W * 0.5;
+  const eyeDx = W * 0.2 * spacing;
+  const eyeY = H * 0.53 - eyeYOff;
+  // Area-preserving aspect ratio: eyeAspect < 1 = rounder/taller, > 1 = wider almond eyes
+  const rx = W * 0.082 * eyeScale * aspectSqrt * (isFemale ? 1.0 : 0.88);
+  const ry = (H * 0.109 * eyeScale * (isFemale ? 1.0 : 0.86)) / aspectSqrt;
+
+  // 1) Soft watercolor peachy-rose cheek blush
+  if (blushOp > 0.01) {
+    [-1, 1].forEach((side) => {
+      const bx = cx + side * (eyeDx + rx * 0.25);
+      const by = eyeY + ry * 1.18;
+      const br = W * 0.105;
+      const grad = ctx.createRadialGradient(bx, by, br * 0.1, bx, by, br);
+      const baseA = blushOp * (isFemale ? 0.56 : 0.28);
+      grad.addColorStop(0, `rgba(255, 138, 158, ${baseA.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(255, 160, 174, ${(baseA * 0.48).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255, 160, 174, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, br, br * 0.64, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny delicate warm blush highlights
+      if (isFemale && blushOp > 0.25) {
+        ctx.strokeStyle = `rgba(255, 224, 230, ${(blushOp * 0.45).toFixed(3)})`;
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        for (let k = -1; k <= 1; k += 2) {
+          ctx.beginPath();
+          ctx.moveTo(bx + k * 14 - 5, by + 6);
+          ctx.lineTo(bx + k * 14 + 5, by - 6);
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  // 2) Expressive Anime / Cozy-Chibi Eyes (open OR peaceful closed crescent)
+  [-1, 1].forEach((side) => {
+    const ex = cx + side * eyeDx;
+    if (eyesClosed) {
+      // Serene curved closed lash arc for blinking & praying
+      ctx.strokeStyle = '#2d1c18';
+      ctx.lineWidth = isFemale ? 10 : 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex - rx * 0.88, eyeY + ry * 0.05);
+      ctx.quadraticCurveTo(ex, eyeY + ry * 0.55, ex + rx * 0.88, eyeY + ry * 0.05);
+      ctx.stroke();
+
+      if (isFemale) {
+        // Gentle outer corner lash flick
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(ex + side * rx * 0.78, eyeY + ry * 0.14);
+        ctx.lineTo(ex + side * rx * 1.08, eyeY - ry * 0.05);
+        ctx.stroke();
+      }
+      return;
+    }
+
+    // Soft white sclera with gentle top lid shadow
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(ex, eyeY, rx * 0.96, ry * 0.98, 0, 0, Math.PI * 2);
+    const scGrad = ctx.createLinearGradient(ex, eyeY - ry, ex, eyeY + ry);
+    scGrad.addColorStop(0, '#eadfd9');
+    scGrad.addColorStop(0.26, '#fffdfb');
+    scGrad.addColorStop(1, '#fffaf6');
+    ctx.fillStyle = scGrad;
+    ctx.fill();
+    ctx.clip();
+
+    // Rich vertical gradient iris
+    const irx = rx * 0.77;
+    const iry = ry * 0.88;
+    const irisGrad = ctx.createLinearGradient(ex, eyeY - iry, ex, eyeY + iry);
+    irisGrad.addColorStop(0, eyeSpec.top);
+    irisGrad.addColorStop(0.55, eyeSpec.mid);
+    irisGrad.addColorStop(1, eyeSpec.glow);
+    ctx.fillStyle = irisGrad;
+    ctx.beginPath();
+    ctx.ellipse(ex - side * rx * 0.03, eyeY + ry * 0.04, irx, iry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm glowing lower crescent inside iris
+    ctx.fillStyle = 'rgba(255, 240, 210, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(ex - side * rx * 0.03, eyeY + ry * 0.46, irx * 0.65, iry * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft dark center pupil
+    ctx.fillStyle = 'rgba(20, 12, 12, 0.75)';
+    ctx.beginPath();
+    ctx.ellipse(ex - side * rx * 0.03, eyeY + ry * 0.03, irx * 0.42, iry * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Luminous anime catchlight sparkles
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(ex - rx * 0.3, eyeY - ry * 0.34, rx * 0.25, ry * 0.22, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.arc(ex + rx * 0.28, eyeY + ry * 0.34, rx * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Curved dark upper lash line
+    ctx.strokeStyle = '#251714';
+    ctx.lineWidth = isFemale ? 12.5 : 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - rx * 0.92, eyeY - ry * 0.12);
+    ctx.quadraticCurveTo(ex, eyeY - ry * 1.18, ex + rx * 0.92, eyeY - ry * 0.12);
+    ctx.stroke();
+
+    // Cute winged outer eyelashes (female)
+    if (isFemale) {
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(ex + side * rx * 0.82, eyeY - ry * 0.26);
+      ctx.quadraticCurveTo(ex + side * rx * 1.12, eyeY - ry * 0.42, ex + side * rx * 1.24, eyeY - ry * 0.58);
+      ctx.stroke();
+
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(ex + side * rx * 0.9, eyeY - ry * 0.04);
+      ctx.lineTo(ex + side * rx * 1.16, eyeY - ry * 0.18);
+      ctx.stroke();
+    }
+
+    // Subtle delicate lower lid curve
+    ctx.strokeStyle = 'rgba(92, 56, 48, 0.36)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(ex - rx * 0.56, eyeY + ry * 0.92);
+    ctx.quadraticCurveTo(ex, eyeY + ry * 1.08, ex + rx * 0.56, eyeY + ry * 0.92);
+    ctx.stroke();
+  });
+
+  // 3) Thin, Graceful Arched Eyebrows (color-matched to hair!)
+  ctx.strokeStyle = browHex;
+  ctx.lineWidth = isFemale ? 7.5 : 10.5;
+  ctx.lineCap = 'round';
+  [-1, 1].forEach((side) => {
+    const bx = cx + side * eyeDx;
+    const by = eyeY - ry * 1.44 - browYOff;
+    ctx.beginPath();
+    ctx.moveTo(bx - side * rx * 0.72, by + (isFemale ? 8 : 4));
+    ctx.quadraticCurveTo(bx + side * rx * 0.05, by - (isFemale ? 18 : 10), bx + side * rx * 0.78, by + (isFemale ? 12 : 6));
+    ctx.stroke();
+  });
+
+  // 4) Delicate Tiny Nose Shadow
+  const noseY = eyeY + ry * 0.88;
+  ctx.fillStyle = 'rgba(204, 134, 112, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(cx, noseY, 7, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 5) Sweet Expressive Mouth (with tunable vertical position & scale)
+  const mouthYOff = (opts.mouthY ?? 0) * H;
+  const ms = opts.mouthScale ?? 1.0;
+  const mouthY = eyeY + ry * 1.56 - mouthYOff;
+  ctx.lineCap = 'round';
+  if (mouthStyle === 'happy') {
+    ctx.fillStyle = '#e87d8a';
+    ctx.strokeStyle = '#a84b59';
+    ctx.lineWidth = 5 * ms;
+    ctx.beginPath();
+    ctx.moveTo(cx - 34 * ms, mouthY - 6 * ms);
+    ctx.quadraticCurveTo(cx, mouthY + 38 * ms, cx + 34 * ms, mouthY - 6 * ms);
+    ctx.quadraticCurveTo(cx, mouthY - 2 * ms, cx - 34 * ms, mouthY - 6 * ms);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8a5b0';
+    ctx.beginPath();
+    ctx.ellipse(cx, mouthY + 12 * ms, 16 * ms, 7 * ms, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mouthStyle === 'shy') {
+    ctx.strokeStyle = '#b85c6b';
+    ctx.lineWidth = 6 * ms;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22 * ms, mouthY - 2 * ms);
+    ctx.quadraticCurveTo(cx, mouthY + 13 * ms, cx + 22 * ms, mouthY - 2 * ms);
+    ctx.stroke();
+  } else {
+    // Classic warm gentle smile
+    ctx.strokeStyle = '#b85766';
+    ctx.lineWidth = 6.5 * ms;
+    ctx.beginPath();
+    ctx.moveTo(cx - 32 * ms, mouthY - 5 * ms);
+    ctx.quadraticCurveTo(cx, mouthY + 21 * ms, cx + 32 * ms, mouthY - 5 * ms);
+    ctx.stroke();
+    // Subtle lower lip tint
+    ctx.fillStyle = 'rgba(235, 130, 145, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx, mouthY + 12 * ms, 15 * ms, 5 * ms, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function createSkirtGroup(skirtStyle, skirtColorId) {
+  if (!skirtStyle || skirtStyle === 'none') return null;
+  const colorSpec = SKIRT_COLORS.find((c) => c.id === skirtColorId) || SKIRT_COLORS[0];
+
+  const group = new THREE.Group();
+  const isPleated = skirtStyle === 'pleated';
+  const isLong = skirtStyle === 'long';
+
+  const topY = isPleated ? 0.24 : 0.25;
+  const botY = isLong ? -0.68 : isPleated ? -0.37 : -0.47;
+  const topRx = 0.415;
+  const topRz = 0.30;
+  const botRx = isLong ? 0.65 : isPleated ? 0.59 : 0.62;
+  const botRz = isLong ? 0.51 : isPleated ? 0.46 : 0.48;
+  const pleatCount = isPleated ? 18 : isLong ? 10 : 8;
+  const pleatDepth = isPleated ? 0.044 : isLong ? 0.024 : 0.018;
+
+  const rSegs = isPleated ? 72 : 48;
+  const hSegs = 12;
+  const positions = [];
+  const indices = [];
+
+  for (let ih = 0; ih <= hSegs; ih++) {
+    const t = ih / hSegs;
+    const easeFlare = Math.pow(t, isPleated ? 0.92 : 1.08);
+    const y = THREE.MathUtils.lerp(topY, botY, t);
+    const rx = THREE.MathUtils.lerp(topRx, botRx, easeFlare);
+    const rz = THREE.MathUtils.lerp(topRz, botRz, easeFlare);
+    const pAmp = pleatDepth * Math.pow(t, 0.85);
+
+    for (let ir = 0; ir <= rSegs; ir++) {
+      const theta = (ir / rSegs) * Math.PI * 2;
+      const wave = Math.sin(theta * pleatCount) * pAmp;
+      const x = Math.sin(theta) * (rx + wave);
+      const z = Math.cos(theta) * (rz + wave) - 0.022;
+      positions.push(x, y, z);
+    }
+  }
+
+  for (let ih = 0; ih < hSegs; ih++) {
+    for (let ir = 0; ir < rSegs; ir++) {
+      const a = ih * (rSegs + 1) + ir;
+      const b = a + 1;
+      const c = a + (rSegs + 1);
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const fabricMat = new THREE.MeshStandardMaterial({
+    color: colorSpec.color,
+    roughness: 0.66,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+  });
+  const skirtMesh = new THREE.Mesh(geo, fabricMat);
+  skirtMesh.castShadow = true;
+  skirtMesh.receiveShadow = true;
+  group.add(skirtMesh);
+
+  // Waistband ribbon + cute front bow (wraps cleanly above hips)
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: colorSpec.trim,
+    roughness: 0.5,
+    metalness: 0.08,
+  });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.095, 32), trimMat);
+  band.scale.set(topRx + 0.015, 1, topRz + 0.015);
+  band.position.set(0, topY - 0.015, -0.022);
+  group.add(band);
+
+  // Small decorative ribbon bow on front waist
+  const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), trimMat);
+  bowCenter.position.set(0, topY - 0.015, topRz + 0.002);
+  group.add(bowCenter);
+  [-1, 1].forEach((side) => {
+    const loop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), trimMat);
+    loop.scale.set(1.25, 0.68, 0.45);
+    loop.position.set(side * 0.068, topY - 0.015, topRz - 0.004);
+    loop.rotation.z = side * -0.18;
+    group.add(loop);
+  });
+
+  // Delicate underskirt petticoat trim positioned cleanly below outer hem (zero Z-fighting)
+  if (!isPleated) {
+    const petticoat = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1.03, 0.045, 40, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: colorSpec.trim,
+        roughness: 0.6,
+        side: THREE.DoubleSide,
+      })
+    );
+    petticoat.scale.set(botRx - 0.028, 1, botRz - 0.028);
+    petticoat.position.set(0, botY - 0.016, -0.022);
+    group.add(petticoat);
+  }
+
+  return group;
 }
 
 // Ankle pivot Y offset in LowerLeg local space (LowerLeg origin = knee, ankle ≈ +0.435)
@@ -669,6 +1173,12 @@ export class ChapelAvatar {
     name = 'meekaa',
     scale = 0.49,
     isRemote = false,
+    faceStyle = 'cute', // Candidate A cute face is now production default
+    faceOptions = null,
+    skirtStyle = null,
+    skirtColorId = null,
+    legStyle = 'skin',
+    showNameTag = true,
   } = {}) {
     this.group = new THREE.Group();
     this.characterId = normalizeCharacterId(characterId, gender);
@@ -679,6 +1189,12 @@ export class ChapelAvatar {
     this.name = name;
     this.modelScale = scale;
     this.isRemote = isRemote;
+    this.faceStyle = faceStyle;
+    this.faceOptions = { ...DEFAULT_FACE_OPTIONS, ...(faceOptions || {}) };
+    this.skirtStyle = normalizeSkirtStyle(skirtStyle, this.characterId, this.gender);
+    this.skirtColorId = normalizeSkirtColorId(skirtColorId, this.characterId, this.gender);
+    this.legStyle = normalizeLegStyle(legStyle);
+    this.showNameTag = showNameTag;
 
     this.modelRoot = null;
     this.mixer = null;
@@ -691,6 +1207,19 @@ export class ChapelAvatar {
     this.hairGroup = null;
     this.hairMaterial = null;
     this.browsMaterial = null;
+    this.origEyesMeshes = [];
+    this.origBrowsMeshes = [];
+    this.classicFaceGroup = null;
+    this.cuteFaceMesh = null;
+    this.cuteFaceCanvas = null;
+    this.cuteFaceTex = null;
+    this._lastEyesClosed = null;
+    this.blinkTimer = 2.6;
+    this.isBlinking = false;
+    this.skirtGroup = null;
+    this.pantsMaterials = [];
+    this.beltMeshes = [];
+    this.skinHeadDeform = null;
     this._loadToken = 0;
     this._hairToken = 0;
 
@@ -777,6 +1306,7 @@ export class ChapelAvatar {
     );
     this.nameSprite.scale.set(1.38, 0.29, 1);
     this.nameSprite.position.set(0, 1.98, 0);
+    this.nameSprite.visible = this.showNameTag;
     this.group.add(this.nameSprite);
 
     this.speechSprite = new THREE.Sprite(
@@ -841,6 +1371,7 @@ export class ChapelAvatar {
     this.hairGroup = hairClone;
     headBone.add(hairClone);
     this._syncHairAndBrowColors();
+    this._applyFaceShape();
   }
 
   _syncHairAndBrowColors() {
@@ -851,6 +1382,177 @@ export class ChapelAvatar {
     if (this.browsMaterial) {
       this.browsMaterial.color.setHex(colorSpec.browColor);
     }
+    if (this.faceStyle === 'cute') {
+      this._redrawCuteFace(true);
+    }
+  }
+
+  _redrawCuteFace(force = false) {
+    if (!this.cuteFaceCanvas || !this.cuteFaceTex) return;
+    const eyesClosed = Boolean(
+      this.faceOptions.forceClosedEyes ||
+        this.isBlinking ||
+        this.prayBlend > 0.35 ||
+        this.standingPrayBlend > 0.45 ||
+        this.signCrossInAmen
+    );
+    if (!force && this._lastEyesClosed === eyesClosed) return;
+    this._lastEyesClosed = eyesClosed;
+    const colorSpec = getHairColorSpec(this.hairColorId, this.characterId, this.gender);
+    const browHex = '#' + colorSpec.browColor.toString(16).padStart(6, '0');
+    drawCuteFaceCanvas(this.cuteFaceCanvas, this.faceOptions, browHex, eyesClosed, this.gender === 'female');
+    this.cuteFaceTex.needsUpdate = true;
+  }
+
+  _applyFaceStyleVisibility() {
+    const useCute = this.faceStyle === 'cute';
+    this.origEyesMeshes.forEach((m) => (m.visible = !useCute));
+    this.origBrowsMeshes.forEach((m) => (m.visible = !useCute));
+    if (this.classicFaceGroup) this.classicFaceGroup.visible = !useCute;
+    if (this.cuteFaceMesh) {
+      this.cuteFaceMesh.visible = useCute;
+      if (useCute) this._redrawCuteFace(true);
+    }
+  }
+
+  _applyLegTint() {
+    const spec = getCharacterSpec(this.characterId);
+    const useTint = this.gender === 'female' && this.skirtStyle !== 'none' && this.legStyle !== 'default';
+    for (const entry of this.pantsMaterials) {
+      if (useTint) {
+        if (this.legStyle === 'skin') {
+          entry.mat.color.setHex(0xffe4cc);
+          entry.mat.roughness = 0.58;
+        } else if (this.legStyle === 'white') {
+          entry.mat.color.setHex(0xf8f3eb);
+          entry.mat.roughness = 0.65;
+        } else if (this.legStyle === 'black') {
+          entry.mat.color.setHex(0x2b2730);
+          entry.mat.roughness = 0.72;
+        }
+      } else {
+        const cfg = spec.palette[entry.origName];
+        if (cfg) {
+          entry.mat.color.setHex(cfg.color);
+          if (cfg.roughness !== undefined) entry.mat.roughness = cfg.roughness;
+        }
+      }
+    }
+  }
+
+  _mountSkirtMesh() {
+    const hipsBone = this.getBone('Hips');
+    if (!hipsBone) return;
+    if (this.skirtGroup) {
+      hipsBone.remove(this.skirtGroup);
+      this.skirtGroup.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          if (o.material) o.material.dispose();
+        }
+      });
+      this.skirtGroup = null;
+    }
+    const hasSkirt = this.gender === 'female' && this.skirtStyle && this.skirtStyle !== 'none';
+    this.beltMeshes.forEach((m) => (m.visible = !hasSkirt));
+    if (hasSkirt) {
+      const sg = createSkirtGroup(this.skirtStyle, this.skirtColorId);
+      if (sg) {
+        hipsBone.add(sg);
+        this.skirtGroup = sg;
+      }
+    }
+    this._applyLegTint();
+  }
+
+  _initHeadDeform(skinMesh) {
+    if (!skinMesh || !skinMesh.isSkinnedMesh || !skinMesh.skeleton) return;
+    const bones = skinMesh.skeleton.bones;
+    const headIdx = bones.findIndex((b) => b.name === 'Head');
+    if (headIdx < 0) return;
+
+    // Clone geometry so deforming vertices never mutates the cached GLB template
+    const geo = skinMesh.geometry.clone();
+    skinMesh.geometry = geo;
+    const posAttr = geo.attributes.position;
+    const skinIdx = geo.attributes.skinIndex;
+    const skinWgt = geo.attributes.skinWeight;
+    const headIBM = skinMesh.skeleton.boneInverses[headIdx].clone();
+    const headIBMInv = headIBM.clone().invert();
+
+    const headVerts = [];
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < posAttr.count; i++) {
+      let hw = 0;
+      for (let k = 0; k < 4; k++) {
+        if (skinIdx.getComponent(i, k) === headIdx) {
+          hw += skinWgt.getComponent(i, k);
+        }
+      }
+      if (hw > 0.5) {
+        tmp.fromBufferAttribute(posAttr, i).applyMatrix4(headIBM);
+        headVerts.push({ i, hx: tmp.x, hy: tmp.y, hz: tmp.z });
+      }
+    }
+
+    this.skinHeadDeform = { geo, posAttr, headIBMInv, headVerts };
+  }
+
+  _applyFaceShape() {
+    const useCute = this.faceStyle === 'cute';
+    const faceWidth = useCute ? this.faceOptions.faceWidth ?? 1.0 : 1.0;
+    const chinTaper = useCute ? this.faceOptions.chinTaper ?? 0.0 : 0.0;
+    const headScale = useCute ? this.faceOptions.headScale ?? 1.0 : 1.0;
+
+    if (this.skinHeadDeform) {
+      const { geo, posAttr, headIBMInv, headVerts } = this.skinHeadDeform;
+      const tmp = new THREE.Vector3();
+      for (let n = 0; n < headVerts.length; n++) {
+        const v = headVerts[n];
+        const [sx, sy, sz] = applyFaceShapeTransform(v.hx, v.hy, v.hz, faceWidth, chinTaper);
+        tmp.set(sx, sy, sz).applyMatrix4(headIBMInv);
+        posAttr.setXYZ(v.i, tmp.x, tmp.y, tmp.z);
+      }
+      posAttr.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+
+    if (this.cuteFaceMesh && this.cuteFaceMesh.geometry) {
+      updateCurvedFaceGeometryPositions(this.cuteFaceMesh.geometry, faceWidth, chinTaper);
+    }
+
+    const headBone = this.getBone('Head');
+    if (headBone) {
+      headBone.scale.setScalar(headScale);
+    }
+    if (this.hairGroup) {
+      this.hairGroup.scale.set(THREE.MathUtils.lerp(1, faceWidth, 0.85), 1, 1);
+    }
+    if (this.veilMesh) {
+      this.veilMesh.scale.set(THREE.MathUtils.lerp(1, faceWidth, 0.8), 1, 1);
+    }
+  }
+
+  setFaceStyle(style, options = null) {
+    this.faceStyle = style === 'cute' ? 'cute' : 'classic';
+    if (options) this.faceOptions = { ...this.faceOptions, ...options };
+    this._applyFaceStyleVisibility();
+    this._applyFaceShape();
+  }
+
+  setFaceOptions(partial) {
+    const shapeChanged =
+      partial.faceWidth !== undefined || partial.chinTaper !== undefined || partial.headScale !== undefined;
+    this.faceOptions = { ...this.faceOptions, ...partial };
+    if (shapeChanged) this._applyFaceShape();
+    if (this.faceStyle === 'cute') this._redrawCuteFace(true);
+  }
+
+  setSkirt({ skirtStyle, skirtColorId, legStyle } = {}) {
+    if (skirtStyle !== undefined) this.skirtStyle = skirtStyle;
+    if (skirtColorId !== undefined) this.skirtColorId = skirtColorId;
+    if (legStyle !== undefined) this.legStyle = legStyle;
+    this._mountSkirtMesh();
   }
 
   rebuildModel() {
@@ -878,6 +1580,20 @@ export class ChapelAvatar {
       this.hairGroup = null;
       this.hairMaterial = null;
       this.browsMaterial = null;
+      this.origEyesMeshes = [];
+      this.origBrowsMeshes = [];
+      this.classicFaceGroup = null;
+      this.cuteFaceMesh = null;
+      if (this.cuteFaceTex) {
+        this.cuteFaceTex.dispose();
+        this.cuteFaceTex = null;
+      }
+      this.cuteFaceCanvas = null;
+      this._lastEyesClosed = null;
+      this.skirtGroup = null;
+      this.pantsMaterials = [];
+      this.beltMeshes = [];
+      this.skinHeadDeform = null;
       this.activeClipName = null;
     }
 
@@ -905,7 +1621,20 @@ export class ChapelAvatar {
           mat.color.setHex(colorSpec.browColor);
           mat.roughness = 0.65;
           this.browsMaterial = mat;
+          this.origBrowsMeshes.push(obj);
         } else {
+          if (srcMat.name === 'Eyes' || srcMat.name === 'Face') {
+            this.origEyesMeshes.push(obj);
+          }
+          if (srcMat.name === 'Pants' || srcMat.name === 'DarkClothes' || srcMat.name === 'Brown') {
+            this.pantsMaterials.push({ mat, origName: srcMat.name });
+          }
+          if (srcMat.name === 'Belt') {
+            this.beltMeshes.push(obj);
+          }
+          if (srcMat.name === 'Skin' && obj.isSkinnedMesh) {
+            this._initHeadDeform(obj);
+          }
           const cfg = palette[srcMat.name];
           if (cfg) {
             mat.color.setHex(cfg.color);
@@ -921,9 +1650,10 @@ export class ChapelAvatar {
       }
     });
 
-    // Attach facial charm, modular hair mesh, and draped lace chapel veil to Head bone
+    // Attach facial charm, curved cute-face V2 overlay, modular hair mesh, and draped lace veil to Head bone
     const headBone = this.getBone('Head');
     if (headBone) {
+      const classicGroup = new THREE.Group();
       const blushMat = new THREE.MeshBasicMaterial({
         color: 0xfb7185,
         transparent: true,
@@ -936,7 +1666,7 @@ export class ChapelAvatar {
         blush.position.set(bx, 0.255, 0.485);
         blush.scale.set(1.25, 0.78, 1);
         blush.rotation.y = bx > 0 ? 0.44 : -0.44;
-        headBone.add(blush);
+        classicGroup.add(blush);
       });
 
       const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -949,7 +1679,7 @@ export class ChapelAvatar {
         const dot2 = new THREE.Mesh(smallSparkle, sparkleMat);
         dot2.position.set(ex - 0.016, 0.378, 0.496);
         dot2.scale.set(1, 1, 0.5);
-        headBone.add(dot1, dot2);
+        classicGroup.add(dot1, dot2);
       });
 
       const smileGeo = new THREE.TorusGeometry(0.072, 0.011, 6, 14, Math.PI * 0.75);
@@ -959,7 +1689,30 @@ export class ChapelAvatar {
       const smile = new THREE.Mesh(smileGeo, smileMat);
       smile.position.set(0, 0.215, 0.502);
       smile.rotation.z = Math.PI * 1.125;
-      headBone.add(smile);
+      classicGroup.add(smile);
+      headBone.add(classicGroup);
+      this.classicFaceGroup = classicGroup;
+
+      // High-res curved Cute Face V2 overlay (transparent, blinks & closes eyes during prayer)
+      const faceCanvas = document.createElement('canvas');
+      faceCanvas.width = 768;
+      faceCanvas.height = 640;
+      const faceTex = new THREE.CanvasTexture(faceCanvas);
+      faceTex.colorSpace = THREE.SRGBColorSpace;
+      const faceMat = new THREE.MeshBasicMaterial({
+        map: faceTex,
+        transparent: true,
+        depthWrite: false,
+      });
+      const faceMesh = new THREE.Mesh(
+        createCurvedFaceGeometry(this.faceOptions.faceWidth ?? 1.0, this.faceOptions.chinTaper ?? 0.0),
+        faceMat
+      );
+      faceMesh.renderOrder = 1;
+      headBone.add(faceMesh);
+      this.cuteFaceCanvas = faceCanvas;
+      this.cuteFaceTex = faceTex;
+      this.cuteFaceMesh = faceMesh;
 
       if (this.gender === 'female') {
         const veilMat = new THREE.MeshStandardMaterial({
@@ -1017,6 +1770,9 @@ export class ChapelAvatar {
     this.modelRoot = cloned;
     this.group.add(cloned);
     this._mountHairMesh();
+    this._applyFaceStyleVisibility();
+    this._applyFaceShape();
+    this._mountSkirtMesh();
   }
 
   fadeToClip(clipName, fadeDuration = 0.24) {
@@ -1031,18 +1787,27 @@ export class ChapelAvatar {
     this.activeClipName = clipName;
   }
 
-  async setAppearance({ characterId, hairId, hairColorId, gender } = {}) {
+  async setAppearance({ characterId, hairId, hairColorId, skirtStyle, skirtColorId, legStyle, gender } = {}) {
     const nextCharId = characterId !== undefined ? normalizeCharacterId(characterId, gender || this.gender) : this.characterId;
     const nextGender = getCharacterSpec(nextCharId).gender;
     const nextHairId = hairId !== undefined ? normalizeHairId(hairId, nextCharId, nextGender) : this.hairId;
     const nextHairColorId =
       hairColorId !== undefined ? normalizeHairColorId(hairColorId, nextCharId, nextGender) : this.hairColorId;
+    const nextSkirtStyle =
+      skirtStyle !== undefined ? normalizeSkirtStyle(skirtStyle, nextCharId, nextGender) : this.skirtStyle;
+    const nextSkirtColorId =
+      skirtColorId !== undefined ? normalizeSkirtColorId(skirtColorId, nextCharId, nextGender) : this.skirtColorId;
+    const nextLegStyle = legStyle !== undefined ? normalizeLegStyle(legStyle) : this.legStyle;
 
     const outfitChanged = nextCharId !== this.characterId || !this.modelRoot;
     const hairChanged = nextHairId !== this.hairId || !this.hairGroup;
     const colorChanged = nextHairColorId !== this.hairColorId;
+    const skirtChanged =
+      nextSkirtStyle !== this.skirtStyle ||
+      nextSkirtColorId !== this.skirtColorId ||
+      nextLegStyle !== this.legStyle;
 
-    if (!outfitChanged && !hairChanged && !colorChanged) return;
+    if (!outfitChanged && !hairChanged && !colorChanged && !skirtChanged) return;
 
     const loads = [];
     if (outfitChanged) loads.push(ensureCharacterLoaded(nextCharId));
@@ -1056,13 +1821,16 @@ export class ChapelAvatar {
     this.gender = nextGender;
     this.hairId = nextHairId;
     this.hairColorId = nextHairColorId;
+    this.skirtStyle = nextSkirtStyle;
+    this.skirtColorId = nextSkirtColorId;
+    this.legStyle = nextLegStyle;
 
     if (outfitChanged) {
       this.rebuildModel();
-    } else if (hairChanged) {
-      this._mountHairMesh();
-    } else if (colorChanged) {
-      this._syncHairAndBrowColors();
+    } else {
+      if (hairChanged) this._mountHairMesh();
+      else if (colorChanged) this._syncHairAndBrowColors();
+      if (skirtChanged) this._mountSkirtMesh();
     }
   }
 
@@ -1096,10 +1864,13 @@ export class ChapelAvatar {
     }
   }
 
-  showSpeechBubble(text, duration = 3.6) {
+  showSpeechBubble(text, duration = 4.2) {
     if (!text || !this.speechSprite) return;
+    const clean = String(text).trim();
+    if (!clean) return;
+    const display = clean.length > 26 ? clean.slice(0, 25) + '…' : clean;
     if (this.speechSprite.material.map) this.speechSprite.material.map.dispose();
-    this.speechSprite.material.map = createSpeechBubbleTexture(text);
+    this.speechSprite.material.map = createSpeechBubbleTexture(display);
     this.speechSprite.material.needsUpdate = true;
     this.speechDuration = duration;
     this.speechTimer = duration;
@@ -1169,6 +1940,10 @@ export class ChapelAvatar {
     }
 
     this.mixer.update(dt);
+    if (this.faceStyle === 'cute') {
+      const hb = this.getBone('Head');
+      if (hb) hb.scale.setScalar(this.faceOptions.headScale ?? 1.0);
+    }
     this.group.updateMatrixWorld(true);
 
     const hipsBone = this.getBone('Hips');
@@ -1267,6 +2042,7 @@ export class ChapelAvatar {
 
     // 4) Full Liturgical Sign of the Cross (성부와 성자와 성령의 이름으로 -> 아멘 합장 기도)
     let signAmenGlow = 0;
+    this.signCrossInAmen = false;
     if (this.signCrossTimer > 0) {
       this.signCrossTimer = Math.max(0, this.signCrossTimer - dt);
       const elapsedCross = this.signCrossDuration - this.signCrossTimer;
@@ -1306,7 +2082,8 @@ export class ChapelAvatar {
 
         applyLocalEulerOverlay(headBone, 0.14, 0, 0, w * (1 - this.prayBlend * 0.6));
       } else {
-        // Phase 2: "아멘" — Both hands clasp together at chest + reverent bow & golden aura
+        // Phase 2: "아멘" — Both hands clasp together at chest + reverent bow & golden aura + closed eyes
+        this.signCrossInAmen = true;
         if (!this.signCrossAmenShown) {
           this.signCrossAmenShown = true;
           this.showSpeechBubble('🙏 아멘', 2.2);
@@ -1395,6 +2172,33 @@ export class ChapelAvatar {
       this.veilMesh.rotation.z = sway;
     }
 
+    // Natural eye blinking & peaceful closed-eye prayer for Cute Face V2
+    if (this.faceStyle === 'cute') {
+      this.blinkTimer -= dt;
+      if (!this.isBlinking && this.blinkTimer <= 0) {
+        this.isBlinking = true;
+        this.blinkTimer = 0.13;
+      } else if (this.isBlinking && this.blinkTimer <= 0) {
+        this.isBlinking = false;
+        this.blinkTimer = 2.6 + Math.random() * 2.4;
+      }
+      this._redrawCuteFace(false);
+    }
+
+    // Graceful skirt sway while walking & forward drape while kneeling
+    if (this.skirtGroup) {
+      const kW = this.prayBlend * this.prayBlend * (3 - 2 * this.prayBlend);
+      const walkSway = isMoving && !this.isPraying ? Math.sin(elapsed * 8.2) * 0.045 : Math.sin(elapsed * 1.5) * 0.008;
+      this.skirtGroup.rotation.z = walkSway * (1 - kW);
+      this.skirtGroup.rotation.x = THREE.MathUtils.lerp(0, -0.34, kW);
+      this.skirtGroup.position.z = THREE.MathUtils.lerp(0, 0.08, kW);
+      this.skirtGroup.scale.set(
+        THREE.MathUtils.lerp(1, 1.05, kW),
+        THREE.MathUtils.lerp(1, 0.92, kW),
+        THREE.MathUtils.lerp(1, 1.24, kW)
+      );
+    }
+
     this.nameSprite.position.y = THREE.MathUtils.lerp(1.98, 1.62, this.prayBlend);
 
     if (this.speechTimer > 0) {
@@ -1429,6 +2233,10 @@ export class ChapelAvatar {
     }
     if (this.speechSprite && this.speechSprite.material.map) {
       this.speechSprite.material.map.dispose();
+    }
+    if (this.cuteFaceTex) {
+      this.cuteFaceTex.dispose();
+      this.cuteFaceTex = null;
     }
     this.group.traverse((obj) => {
       if (obj.isMesh && obj.material && obj.geometry !== sharedVeilGeo) {

@@ -40,6 +40,7 @@ export class ChapelMultiplayer {
     onPeersChanged = () => {},
     onPeerEvent = () => {},
     onCandlesChanged = () => {},
+    onChatMessage = () => {},
     onStatusChanged = () => {},
   } = {}) {
     this.roomId = sanitizeRoomId(roomId);
@@ -47,11 +48,17 @@ export class ChapelMultiplayer {
     this.onPeersChanged = onPeersChanged;
     this.onPeerEvent = onPeerEvent;
     this.onCandlesChanged = onCandlesChanged;
+    this.onChatMessage = onChatMessage;
     this.onStatusChanged = onStatusChanged;
 
     this.mode = 'connecting'; // 'firebase' | 'local' | 'offline'
     this.peers = new Map(); // id -> state object
+    this.knownPeerIds = new Set(); // peers already observed once
     this.lastEventTs = new Map(); // peerId -> last processed event.ts
+    this.seenChatIds = new Set();
+    this.localChatLog = []; // latest 20 messages sent by this client
+    this.chatSeq = 0;
+    this.joinedAt = Date.now();
     this.latestLocalState = null;
     this.lastSentTime = 0;
     this.heartbeatTimer = null;
@@ -113,6 +120,7 @@ export class ChapelMultiplayer {
       const val = snap.val() || {};
       const now = Date.now();
       const nextIds = new Set();
+      const activeEntries = [];
 
       for (const [id, data] of Object.entries(val)) {
         if (id === this.playerId || !data) continue;
@@ -120,16 +128,34 @@ export class ChapelMultiplayer {
         if (data.updatedAt && now - data.updatedAt > 65000) continue;
         nextIds.add(id);
         this.peers.set(id, data);
-        this._checkPeerEvent(id, data);
+        activeEntries.push([id, data]);
       }
 
       for (const id of Array.from(this.peers.keys())) {
         if (!nextIds.has(id)) {
           this.peers.delete(id);
+          this.knownPeerIds.delete(id);
           this.lastEventTs.delete(id);
         }
       }
+
+      // Sync remote avatar instances BEFORE firing peer events & chat bubbles
       this.onPeersChanged(this.peers);
+
+      const newlyDiscoveredChats = [];
+      for (const [id, data] of activeEntries) {
+        const wasKnown = this.knownPeerIds.has(id);
+        this.knownPeerIds.add(id);
+        this._checkPeerEvent(id, data);
+        this._collectPeerChats(id, data, wasKnown, newlyDiscoveredChats);
+      }
+
+      if (newlyDiscoveredChats.length > 0) {
+        newlyDiscoveredChats.sort((a, b) => a.ts - b.ts);
+        for (const msg of newlyDiscoveredChats) {
+          this.onChatMessage(msg);
+        }
+      }
     });
 
     const unsubCandles = dbMod.onValue(candlesRef, (snap) => {
@@ -163,6 +189,7 @@ export class ChapelMultiplayer {
     this.mode = 'local';
     const chanName = `mika-chapel-room-${this.roomId}`;
     const candleKey = `mika-chapel-local-candles-${this.roomId}`;
+    const chatKey = `mika-chapel-local-chat-${this.roomId}`;
 
     // Restore shared local tab candle count if present
     try {
@@ -172,6 +199,18 @@ export class ChapelMultiplayer {
           count: Math.min(18, savedCount),
           lastBy: '',
           bySelf: true,
+        });
+      }
+      const savedChat = JSON.parse(localStorage.getItem(chatKey) || '[]');
+      if (Array.isArray(savedChat)) {
+        savedChat.slice(-40).forEach((m) => {
+          if (!m || !m.id || !m.text || this.seenChatIds.has(m.id)) return;
+          this.seenChatIds.add(m.id);
+          this.onChatMessage({
+            ...m,
+            isSelf: m.senderId === this.playerId,
+            isHistory: true,
+          });
         });
       }
     } catch {}
@@ -201,8 +240,19 @@ export class ChapelMultiplayer {
             lastBy: msg.lastBy || '',
             bySelf: false,
           });
+        } else if (msg.type === 'chat' && msg.message) {
+          const m = msg.message;
+          if (m.id && m.text && !this.seenChatIds.has(m.id)) {
+            this.seenChatIds.add(m.id);
+            this.onChatMessage({
+              ...m,
+              isSelf: false,
+              isHistory: false,
+            });
+          }
         } else if (msg.type === 'bye') {
           this.peers.delete(msg.from);
+          this.knownPeerIds.delete(msg.from);
           this.lastEventTs.delete(msg.from);
           this.onPeersChanged(this.peers);
         }
@@ -231,6 +281,7 @@ export class ChapelMultiplayer {
         for (const [id, data] of Array.from(this.peers.entries())) {
           if (now - (data.updatedAt || 0) > 12000) {
             this.peers.delete(id);
+            this.knownPeerIds.delete(id);
             this.lastEventTs.delete(id);
             removed = true;
           }
@@ -247,9 +298,46 @@ export class ChapelMultiplayer {
   _upsertLocalPeer(id, state) {
     if (!state) return;
     const stamped = { ...state, updatedAt: Date.now() };
+    const wasKnown = this.knownPeerIds.has(id);
     this.peers.set(id, stamped);
-    this._checkPeerEvent(id, stamped);
+    this.knownPeerIds.add(id);
     this.onPeersChanged(this.peers);
+    this._checkPeerEvent(id, stamped);
+    const chats = [];
+    this._collectPeerChats(id, stamped, wasKnown, chats);
+    if (chats.length > 0) {
+      chats.sort((a, b) => a.ts - b.ts);
+      for (const msg of chats) this.onChatMessage(msg);
+    }
+  }
+
+  _collectPeerChats(peerId, data, wasKnown, outList) {
+    const rawLog = data && data.chatLog;
+    if (!rawLog) return;
+    const entries = Array.isArray(rawLog) ? rawLog : Object.values(rawLog);
+    const now = Date.now();
+    const peerNow = typeof data.updatedAt === 'number' ? data.updatedAt : now;
+    const withinJoinWindow = now - this.joinedAt < 2500;
+
+    for (const item of entries) {
+      if (!item || !item.id || !item.text) continue;
+      const id = String(item.id);
+      if (this.seenChatIds.has(id)) continue;
+      this.seenChatIds.add(id);
+      const ts = typeof item.ts === 'number' ? item.ts : now;
+      // Treat already-existing messages on first peer discovery during initial join as history;
+      // any new message from a known peer is always live (immune to cross-device clock skew).
+      const isHistory = !wasKnown && withinJoinWindow && peerNow - ts > 4000;
+      outList.push({
+        id,
+        senderId: peerId,
+        name: String(item.name || data.name || '방문자').slice(0, 16),
+        text: String(item.text).slice(0, 120),
+        ts,
+        isSelf: false,
+        isHistory,
+      });
+    }
   }
 
   _checkPeerEvent(peerId, data) {
@@ -308,6 +396,44 @@ export class ChapelMultiplayer {
   sendEvent(type, text = '') {
     const ev = { type, text, ts: Date.now() };
     this.sendState({ event: ev }, true);
+  }
+
+  /**
+   * Sends a real-time chat message to the chapel room via synced player state
+   * (works with existing Firebase players rules, zero extra RTDB rules needed).
+   * Note: Confessional booth text is NEVER passed here.
+   */
+  sendChatMessage(name, text) {
+    const clean = String(text || '').trim().slice(0, 120);
+    if (!clean) return false;
+    this.chatSeq += 1;
+    const now = Date.now();
+    const msg = {
+      id: `m_${this.playerId}_${now}_${this.chatSeq}`,
+      senderId: this.playerId,
+      name: String(name || '방문자').slice(0, 16),
+      text: clean,
+      ts: now,
+    };
+
+    this.seenChatIds.add(msg.id);
+    this.localChatLog = this.localChatLog.concat(msg).slice(-20);
+
+    // Emit locally immediately so sender sees message & 3D speech bubble with zero latency
+    this.onChatMessage({ ...msg, isSelf: true, isHistory: false });
+
+    // Broadcast through player state (synced via Firebase players/$playerId or local BroadcastChannel)
+    this.sendState({ chatLog: this.localChatLog }, true);
+
+    if (this.mode === 'local') {
+      try {
+        const chatKey = `mika-chapel-local-chat-${this.roomId}`;
+        const list = JSON.parse(localStorage.getItem(chatKey) || '[]');
+        const next = (Array.isArray(list) ? list : []).concat(msg).slice(-40);
+        localStorage.setItem(chatKey, JSON.stringify(next));
+      } catch {}
+    }
+    return true;
   }
 
   /**
